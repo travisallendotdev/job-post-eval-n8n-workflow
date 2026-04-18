@@ -1,0 +1,637 @@
+{
+  "createdAt": "2025-10-14T07:57:01.000Z",
+  "updatedAt": "2025-10-30T06:59:53.952Z",
+  "id": "yI9tqXzFTVhsfSwY",
+  "name": "Restarters",
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "VFxeCKy9a5Liztko",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/VFxeCKy9a5Liztko",
+          "cachedResultName": "[Job Scraper] 1:check job posts against applicant config"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "applicantId": "={{ $json.applicantId }}",
+            "jobPostId": "={{ $json.jobPostId }}"
+          },
+          "matchingColumns": [
+            "",
+            "applicant_applicantId"
+          ],
+          "schema": [
+            {
+              "id": "applicantId",
+              "displayName": "applicantId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "jobPostId",
+              "displayName": "jobPostId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        624,
+        32
+      ],
+      "name": "Call Check job posts against applicant config",
+      "id": "ca168880-0cf3-456a-b0ca-07c707184c1a"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -368,
+        384
+      ],
+      "id": "f6c1374a-4dac-4abb-87d2-070f5f426653",
+      "name": "When clicking \u2018Execute workflow\u2019"
+    },
+    {
+      "parameters": {
+        "content": "## WARNING!!\nApplicant ID is hard-coded",
+        "height": 240,
+        "width": 176
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        176,
+        -160
+      ],
+      "id": "358742bc-567c-4257-811c-b93a2e58d707",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        432,
+        32
+      ],
+      "id": "6905d3e3-a35b-47ca-8d54-521874d1eab6",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id AS \"applicantId\" FROM applicant\nWHERE id = $1;\n",
+        "options": {
+          "queryReplacement": "={{ \n  [\n    'd7d8502c-c0fd-460b-8fa3-1e5a64075687'\n  ]\n}}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        208,
+        -64
+      ],
+      "id": "cd0ab366-4f43-46b3-b606-ef57120890ca",
+      "name": "Get applicant",
+      "retryOnFail": true,
+      "credentials": {
+        "postgres": {
+          "id": "v4cwf9Ll6e0lzKIK",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT p.id as \"jobPostId\" FROM job_post p\nLEFT JOIN job_post_applicant a ON a.\"jobPostId\" = p.id\nWHERE a.\"applicantId\" IS NULL;\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        208,
+        128
+      ],
+      "id": "fae360ef-0337-45f4-b6a8-700f32565aa3",
+      "name": "Get orphaned job posts",
+      "retryOnFail": true,
+      "credentials": {
+        "postgres": {
+          "id": "v4cwf9Ll6e0lzKIK",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "content": "## Restart 1",
+        "height": 528,
+        "width": 688,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        80,
+        -240
+      ],
+      "id": "d55b9f45-6a5f-4b9c-a966-76fa012c28e3",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## Restart 2",
+        "height": 272,
+        "width": 704,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        80,
+        352
+      ],
+      "id": "03ee2bba-a441-4d7b-81aa-cff5bd2a58a8",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "tUfyqBhjMDiUvS1P",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/tUfyqBhjMDiUvS1P",
+          "cachedResultName": "[Job Post] 2:Evaluate job post against applicant job archetypes"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "jobPostId": "={{ $json.jobPostId }}",
+            "applicantId": "={{ $json.applicantId }}"
+          },
+          "matchingColumns": [
+            "",
+            "applicant_applicantId"
+          ],
+          "schema": [
+            {
+              "id": "applicantId",
+              "displayName": "applicantId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "jobPostId",
+              "displayName": "jobPostId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        544,
+        368
+      ],
+      "name": "Call evaluate job post against job archetypes",
+      "id": "30ae84c4-54a1-4a3b-852c-cf2d4a3d5727"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "sLTJuqgFGlUNwanu",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/sLTJuqgFGlUNwanu",
+          "cachedResultName": "Error Handler"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "errorData": "={{ $json }}",
+            "executionData": "={{ $execution }}"
+          },
+          "matchingColumns": [
+            "errorData"
+          ],
+          "schema": [
+            {
+              "id": "errorData",
+              "displayName": "errorData",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object",
+              "removed": false
+            },
+            {
+              "id": "executionData",
+              "displayName": "executionData",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1616,
+        240
+      ],
+      "id": "dc6c5a43-ade4-40d1-9ec3-f8d5dff395e4",
+      "name": "Call 'Error Handler'"
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ $json.error || 'Unknown error'}}"
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1616,
+        432
+      ],
+      "id": "227a7e8f-69de-4072-9472-96f988a836d7",
+      "name": "Stop and Error"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "043a8774-b45f-4365-9833-76d6e1687f65",
+              "name": "error",
+              "value": "={{ $json?.error || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "8575045c-d674-49b6-9305-c99abc5a7b08",
+              "name": "errorData",
+              "value": "={{ $json }}",
+              "type": "object"
+            },
+            {
+              "id": "4c308a81-78de-4233-814e-f0bcbf849c74",
+              "name": "executionData",
+              "value": "={{ $execution }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1376,
+        352
+      ],
+      "id": "e25c4834-b875-49ee-a4b9-2536fa5fda63",
+      "name": "Structure error inputs"
+    },
+    {
+      "parameters": {
+        "content": "## Error Handlers",
+        "height": 448,
+        "width": 544
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1264,
+        176
+      ],
+      "id": "dacf92b9-e11b-4dcc-ab18-8642b529fe5b",
+      "name": "Sticky Note7"
+    },
+    {
+      "parameters": {
+        "content": "## Restart 3",
+        "height": 272,
+        "width": 704,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        128,
+        704
+      ],
+      "id": "0cad0ead-f187-40f0-b525-fc590214b9f9",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "4GueNaW5qq8xNGTS",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/4GueNaW5qq8xNGTS",
+          "cachedResultName": "[Job Scraper] 3:Evaluate job fit from professional profile"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "jobPostId": "={{ $json.jobPostId }}",
+            "applicantId": "={{ $json.applicantId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "applicantId",
+              "displayName": "applicantId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "jobPostId",
+              "displayName": "jobPostId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        592,
+        768
+      ],
+      "name": "Call evaluate job post against job archetypes1",
+      "id": "cb9f9a80-ed35-44ea-a415-c8258490715a"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH job_post_applicant_matches AS (\n\tSELECT \n\t\tm.\"jobPostId\", \n\t\ta.\"applicantId\"\n\tFROM job_post_archetype_match m\n\tJOIN job_archetype a\n\t\tON m.\"jobArchetypeId\" = a.id\n),\npassed_job_posts AS (\n\tSELECT \n\t\t\"jobPostId\", \n\t\t\"applicantId\"\n\tFROM job_post_applicant\n\t\tWHERE \"hardFailFailCount\" = 0\n\t\tAND \"softFailDeepCheckFailCount\" = 0\n)\nSELECT\n\tp.\"jobPostId\",\n\tp.\"applicantId\"\nFROM passed_job_posts p\nLEFT JOIN job_post_applicant_matches m\n\tON p.\"jobPostId\" = m.\"jobPostId\"\n\tAND p.\"applicantId\" = m.\"applicantId\"\nWHERE m.\"jobPostId\" IS NULL;",
+        "options": {
+          "queryReplacement": "="
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        176,
+        432
+      ],
+      "id": "8c0bffea-8dbe-45cb-b149-e8a780e16d09",
+      "name": "Get orphaned passed job posts",
+      "retryOnFail": true,
+      "credentials": {
+        "postgres": {
+          "id": "v4cwf9Ll6e0lzKIK",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH applicant_job_archetype_prefs AS (\n\tSELECT\n\t\tja.id AS \"jobArchetypeId\",\n\t\ta.id AS \"applicantId\",\n\t\t(a.preferences -> 'filterByTargetJobArchetypeScore' -> 'medium' ->> 'min')::numeric AS \"minArchetypeScore\"\n\tFROM applicant a\n\tJOIN job_archetype ja\n\t\tON ja.\"applicantId\" = a.id\n)\nSELECT DISTINCT m.\"jobPostId\", p.\"applicantId\" FROM job_post_archetype_match m\nJOIN applicant_job_archetype_prefs p\n\tON m.\"jobArchetypeId\" = p.\"jobArchetypeId\"\nLEFT JOIN job_post_fit_evaluation f\n\tON f.\"applicantId\" = p.\"applicantId\"\n\tAND f.\"jobPostId\" = m.\"jobPostId\"\nWHERE  m.\"confidenceScore\" >= p.\"minArchetypeScore\"\nAND f.\"jobPostId\" IS NULL;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        160,
+        784
+      ],
+      "id": "806b5ef1-b768-4ec7-a4e6-9d6d6dc1fdf2",
+      "name": "Get unevaluated archetype passes",
+      "retryOnFail": true,
+      "credentials": {
+        "postgres": {
+          "id": "v4cwf9Ll6e0lzKIK",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    }
+  ],
+  "connections": {
+    "When clicking \u2018Execute workflow\u2019": {
+      "main": [
+        [
+          {
+            "node": "Get unevaluated archetype passes",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get orphaned passed job posts",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get orphaned job posts",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get applicant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Call Check job posts against applicant config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get applicant": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Structure error inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get orphaned job posts": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ],
+        [
+          {
+            "node": "Structure error inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structure error inputs": {
+      "main": [
+        [
+          {
+            "node": "Call 'Error Handler'",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Stop and Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get orphaned passed job posts": {
+      "main": [
+        [
+          {
+            "node": "Call evaluate job post against job archetypes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Structure error inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get unevaluated archetype passes": {
+      "main": [
+        [
+          {
+            "node": "Call evaluate job post against job archetypes1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Structure error inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "pinData": {},
+  "versionId": "b8e8ab17-d159-4334-8f91-9441682b33af",
+  "triggerCount": 0,
+  "tags": [],
+  "shared": [
+    {
+      "createdAt": "2025-10-14T07:57:01.000Z",
+      "updatedAt": "2025-10-14T07:57:01.000Z",
+      "role": "workflow:owner",
+      "workflowId": "yI9tqXzFTVhsfSwY",
+      "projectId": "lSz39pDcSc9TvSEw",
+      "project": {
+        "createdAt": "2025-09-21T01:41:46.922Z",
+        "updatedAt": "2025-09-21T01:55:24.579Z",
+        "id": "lSz39pDcSc9TvSEw",
+        "name": "Travis your-email@example.com <your-email@example.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null
+      }
+    }
+  ]
+}

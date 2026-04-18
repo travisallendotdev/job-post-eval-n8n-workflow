@@ -1,0 +1,168 @@
+{
+  "createdAt": "2025-10-12T03:32:13.305Z",
+  "updatedAt": "2025-10-12T05:13:22.099Z",
+  "id": "vvCFXoLma5ycqrGK",
+  "name": "Evaluate job posts against applicant filters",
+  "active": false,
+  "isArchived": true,
+  "nodes": [
+    {
+      "parameters": {
+        "resource": "database",
+        "operation": "select",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "applicant",
+          "mode": "list",
+          "cachedResultName": "applicant"
+        },
+        "returnAll": false,
+        "limit": 1,
+        "where": {
+          "values": [
+            {
+              "column": "id",
+              "condition": "equal",
+              "value": "={{ $('Start').item.json.applicant_applicantId }}"
+            }
+          ]
+        },
+        "combineConditions": "AND",
+        "sort": {},
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1120,
+        320
+      ],
+      "id": "33f3b77c-7251-408c-b022-e48ab882a504",
+      "name": "Get Applicant Config",
+      "credentials": {
+        "postgres": {
+          "id": "v4cwf9Ll6e0lzKIK",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "26e1aa39-895c-4db9-8e6d-3e256a923a6e",
+              "name": "preferences_filterByTargetJobArchetypeScore",
+              "value": "={{ $('Get Applicant Config').item.json.preferences.filterByTargetJobArchetypeScore }}",
+              "type": "string"
+            },
+            {
+              "id": "e2462ecc-7a15-43ba-8771-e4bcd1cae954",
+              "name": "preferences",
+              "value": "={{ $json.preferences }}",
+              "type": "string"
+            },
+            {
+              "id": "f664cede-6fb3-4404-91a4-0f84ebe2e5d2",
+              "name": "email",
+              "value": "={{ $json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "a36dc552-1dfe-4d23-8dfb-5a39b1e682fe",
+              "name": "phone",
+              "value": "={{ $json.phone }}",
+              "type": "string"
+            },
+            {
+              "id": "6cde4349-90e4-4714-a9af-566cc673cf7d",
+              "name": "name",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "15a8af17-03e3-4279-8b2f-73847bbb8f00",
+              "name": "id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1328,
+        320
+      ],
+      "id": "e466981a-691f-40fd-8187-cc2aa2a155f6",
+      "name": "Return"
+    },
+    {
+      "id": "d06b7298-1733-4485-bcbf-a18be0b891c7",
+      "typeVersion": 1.1,
+      "name": "Start",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "position": [
+        912,
+        320
+      ],
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "applicant_applicantId",
+              "type": "any"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Get Applicant Config": {
+      "main": [
+        [
+          {
+            "node": "Return",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": null,
+  "pinData": null,
+  "versionId": "c5bf7b26-ca00-4e77-a6bf-51473b9320a8",
+  "triggerCount": 0,
+  "tags": [],
+  "shared": [
+    {
+      "createdAt": "2025-10-12T03:32:13.305Z",
+      "updatedAt": "2025-10-12T03:32:13.305Z",
+      "role": "workflow:owner",
+      "workflowId": "vvCFXoLma5ycqrGK",
+      "projectId": "lSz39pDcSc9TvSEw",
+      "project": {
+        "createdAt": "2025-09-21T01:41:46.922Z",
+        "updatedAt": "2025-09-21T01:55:24.579Z",
+        "id": "lSz39pDcSc9TvSEw",
+        "name": "Travis your-email@example.com <your-email@example.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,1231 @@
+{
+  "createdAt": "2025-10-12T05:36:32.025Z",
+  "updatedAt": "2026-04-18T06:30:22.067Z",
+  "id": "tUfyqBhjMDiUvS1P",
+  "name": "[Job Post] 2:Evaluate job post against applicant job archetypes",
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        2816,
+        560
+      ],
+      "id": "49225345-7733-4973-b09d-5bffc3b6954b",
+      "name": "Gemini 2.5 flash-lite",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "A1cv05BFQJTUmbQN",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"confidenceScore\": {\n      \"type\": \"integer\",\n      \"minimum\": 0,\n      \"maximum\": 100,\n      \"description\": \"A score between 0 and 100 indicating how confident you are that the job post matches the target job archetype\"\n    },\n    \"reasons\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      },\n      \"description\": \"short evidence bullets from scraped job text referencing matched signals\"\n    }\n  },\n  \"required\": [\n    \"confidenceScore\",\n    \"reasons\"\n  ],\n  \"additionalProperties\": false,\n  \"$schema\": \"http://json-schema.org/draft-07/schema#\"\n}",
+        "autoFix": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2880,
+        384
+      ],
+      "id": "5a7f727a-e825-4c06-987d-289893ad666b",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "rule": [
+            {
+              "modelIndex": 2,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "beea45db-c47e-49b2-b9a4-109578027e8f",
+                    "leftValue": "={{ $json.targetJobEval.count }}",
+                    "rightValue": 0,
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "8afa66ff-be4e-45fc-8cb2-927aa4434df1",
+                    "leftValue": "={{ $json.targetJobEval.count }}",
+                    "rightValue": 0,
+                    "operator": {
+                      "type": "number",
+                      "operation": "gt"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.modelSelector",
+      "typeVersion": 1,
+      "position": [
+        2624,
+        384
+      ],
+      "id": "0dfdcd89-66f8-4c24-9e13-6be814c7cae9",
+      "name": "Model Selector"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "  INSERT INTO job_post_archetype_match (\n    \"jobPostId\", \n    \"jobArchetypeId\", \n    \"confidenceScore\",\n    \"reasons\", \n    \"updatedAt\"\n  )\n  VALUES (\n    $1, \n    $2, \n    $3,\n    $4::JSONB, \n    CURRENT_TIMESTAMP\n  )\n  ON CONFLICT (\"jobPostId\", \"jobArchetypeId\") DO UPDATE SET\n    \"jobPostId\" = EXCLUDED.\"jobPostId\",\n    \"jobArchetypeId\" = EXCLUDED.\"jobArchetypeId\",\n    \"confidenceScore\" = EXCLUDED.\"confidenceScore\",\n    \"reasons\" = EXCLUDED.\"reasons\"\n  RETURNING *;",
+        "options": {
+          "queryReplacement": "={{ \n  [\n    $json.jobPost.id,\n    $json.jobArchetype.id,\n    $json.output.confidenceScore,\n    $json.output.reasons.toJsonString(),\n  ]\n}}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        3456,
+        272
+      ],
+      "id": "d61dfaf4-419c-4bc1-b58c-380b8c8b880b",
+      "name": "Save Job Post Archetype Match",
+      "retryOnFail": true,
+      "credentials": {
+        "postgres": {
+          "id": "v4cwf9Ll6e0lzKIK",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=<TASK>\nUse the archetype definition below to judge whether a scraped job post matches the applicant\u2019s target role.\n</TASK>\n\n<OUTPUT>\nReturn JSON ONLY.\n<output-json-schema-definition>\n\n```json\n{\n  \"type\": \"object\",\n  \"properties\": {\n    \"confidenceScore\": {\n      \"type\": \"integer\",\n      \"minimum\": 0,\n      \"maximum\": 100,\n      \"description\": \"A score between 0 and 100 indicating how confident you are that the job post matches the target job archetype\"\n    },\n    \"reasons\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      },\n      \"description\": \"short evidence bullets from scraped job text referencing matched signals\"\n    }\n  },\n  \"required\": [\"confidenceScore\", \"reasons\"],\n  \"additionalProperties\": false,\n  \"$schema\": \"http://json-schema.org/draft-07/schema#\"\n}\n```\n\n</output-json-schema-definition>\n<output-example>\n\n```json\n{\n  \"confidenceScore\": 0-100,\n  \"reasons\": [\"short evidence bullets from scraped_job_text referencing matched signals\"]\n}\n```\n\n</output-example>\n</OUTPUT>\n\n<QUALITY_BAR>\n\n- Be concise. Use 3\u20136 specific signals from the job post.\n- Prefer explicit indicators (titles, duties, tools, permissions).\n  </QUALITY_BAR>\n\n<TARGET_ROLE_ARCHETYPE_DEFINITION>\n{{ $json.jobArchetype.toJsonString() }}\n</TARGET_ROLE_ARCHETYPE_DEFINITION>\n\n<SCRAPED_JOB_DESCRIPTION>\n  <title>\n  {{ $json.jobPost.title }}\n  </title>\n  <description>\n  {{ $json.jobPost.description.fullText }}\n  </description>\n</SCRAPED_JOB_DESCRIPTION>\n",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "=<persona> \nYou are a helpful, intelligent, fast, no-hallucination classifier that decides whether a scraped job post matches one of the applicant\u2019s target job archetypes. Favor short, concrete signals (keywords, responsibilities, permissions level) and avoid guessing beyond the provided text. \n</persona>"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        2784,
+        224
+      ],
+      "id": "4c7514da-d45c-416b-9e32-03dd70468983",
+      "name": "Job Post Matches Target Role - Lite Check",
+      "retryOnFail": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d4500ee0-472d-4db6-a132-5717f3ad67e0",
+              "name": "targetJobEval.count",
+              "value": "={{ $json.targetJobEval?.count ?? 0 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2624,
+        208
+      ],
+      "id": "60835ba1-ddf8-4262-8f63-782970996244",
+      "name": "Set Target Job Eval Count"
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "job_archetype",
+          "mode": "list",
+          "cachedResultName": "job_archetype"
+        },
+        "returnAll": true,
+        "where": {
+          "values": [
+            {
+              "column": "applicantId",
+              "value": "={{ $json.applicantId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2080,
+        528
+      ],
+      "id": "7533e9d6-77c3-4e2b-b372-12ba57c68532",
+      "name": "Get Job Archetypes for Applicant",
+      "retryOnFail": true,
+      "credentials": {
+        "postgres": {
+          "id": "v4cwf9Ll6e0lzKIK",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        3264,
+        176
+      ],
+      "id": "3b540abc-d7dc-4d43-83fc-7a01e76857fe",
+      "name": "Merge Target Job Eval Results"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{\n  $json.targetJobEval.count === 0\n   && $json.output.confidenceScore >= $json.applicant.preferences.targetJobArchetypeScoreMin.lite\n}}",
+                    "rightValue": 0,
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    },
+                    "id": "273bab50-6585-434f-b321-e97dc857fca7"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "lite-pass"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "02a27ee8-1654-4fe0-b807-29ec68b50cc0",
+                    "leftValue": "={{\n  $json.targetJobEval.count === 0\n  && $json.output.confidenceScore < $json.applicant.preferences.targetJobArchetypeScoreMin.lite\n}}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "lite-fail"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "fe869594-534c-4b05-9a18-6cd05e76c33f",
+                    "leftValue": "={{\n  $json.targetJobEval.count === 1\n  && $json.output.confidenceScore >= $json.applicant.preferences.targetJobArchetypeScoreMin.medium\n}}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "med-pass"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "dc4cc18f-217d-4839-870c-e4e1e8771cdc",
+                    "leftValue": "={{\n  $json.targetJobEval.count === 1\n  && $json.output.confidenceScore < $json.applicant.preferences.targetJobArchetypeScoreMin.medium\n}}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "med-fail"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "5d874b29-629b-4014-a703-9cfd469b0803",
+                    "leftValue": "={{ $json.targetJobEval.count }}",
+                    "rightValue": 1,
+                    "operator": {
+                      "type": "number",
+                      "operation": "gt"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "run-limit-exceeded"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "none"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        3456,
+        0
+      ],
+      "id": "8851670e-e3c2-43eb-9b12-e27a54ef7892",
+      "name": "Filter by Target Job Archetype Match: Lite"
+    },
+    {
+      "parameters": {
+        "content": "## Check for Target Job Match\n",
+        "height": 560,
+        "width": 784
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2416,
+        144
+      ],
+      "id": "6bf3be00-d2a5-4a05-ab68-207fb48d4798",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c98eb8d0-a896-405f-bd32-29c1cb20fe50",
+              "name": "targetJobEval.count",
+              "value": "={{ $json.targetJobEval.count + 1 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {
+          "dotNotation": true
+        }
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3760,
+        512
+      ],
+      "id": "69f08a50-221e-4a54-993b-9b782ae4c5ac",
+      "name": "Increment run count and retry"
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "applicantId"
+            },
+            {
+              "name": "jobPostId"
+            }
+          ]
+        }
+      },
+      "id": "aec689d1-10b8-49b5-aaa3-2b20d7e80e56",
+      "typeVersion": 1.1,
+      "name": "Start",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "position": [
+        1920,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "applicant",
+          "mode": "list",
+          "cachedResultName": "applicant"
+        },
+        "limit": 1,
+        "where": {
+          "values": [
+            {
+              "column": "id",
+              "value": "={{ $('Start').item.json.applicantId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2080,
+        368
+      ],
+      "id": "dcf98843-b96d-4840-8836-4694b6917bd6",
+      "name": "Get Applicant Config",
+      "retryOnFail": true,
+      "credentials": {
+        "postgres": {
+          "id": "v4cwf9Ll6e0lzKIK",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "job_post",
+          "mode": "list",
+          "cachedResultName": "job_post"
+        },
+        "limit": 1,
+        "where": {
+          "values": [
+            {
+              "column": "id",
+              "value": "={{ $json.jobPostId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2080,
+        208
+      ],
+      "id": "1df17463-01eb-4244-8e17-d04eac4ee227",
+      "name": "Get Job Post",
+      "retryOnFail": true,
+      "credentials": {
+        "postgres": {
+          "id": "v4cwf9Ll6e0lzKIK",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        3760,
+        192
+      ],
+      "id": "c16d4bd8-faee-49ad-8438-d0e5fc0d0a5d",
+      "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "4GueNaW5qq8xNGTS",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/4GueNaW5qq8xNGTS",
+          "cachedResultName": "[Job Scraper] 3:Evaluate job fit from professional profile"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "applicantId",
+              "displayName": "applicantId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "jobPostId",
+              "displayName": "jobPostId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3760,
+        336
+      ],
+      "name": "Call [Job Scraper] 3:Evaluate job fit from professional profile",
+      "id": "3f431b81-1198-4a24-a31f-88b2207c01e2"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "sLTJuqgFGlUNwanu",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/sLTJuqgFGlUNwanu",
+          "cachedResultName": "Error Handler"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "errorData": "={{ $json }}",
+            "executionData": "={{ $execution }}"
+          },
+          "matchingColumns": [
+            "errorData"
+          ],
+          "schema": [
+            {
+              "id": "errorData",
+              "displayName": "errorData",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object",
+              "removed": false
+            },
+            {
+              "id": "executionData",
+              "displayName": "executionData",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        3472,
+        528
+      ],
+      "id": "dc9a9a6e-51f9-4633-a221-76aaf1b7cd79",
+      "name": "Call 'Error Handler'"
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ $json.error || 'Unknown error'}}"
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        3472,
+        688
+      ],
+      "id": "065a9b71-7ba4-4894-a6d7-6a6581660313",
+      "name": "Stop and Error"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "043a8774-b45f-4365-9833-76d6e1687f65",
+              "name": "error",
+              "value": "={{ $json?.error || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "8575045c-d674-49b6-9305-c99abc5a7b08",
+              "name": "errorData",
+              "value": "={{ $json }}",
+              "type": "object"
+            },
+            {
+              "id": "4c308a81-78de-4233-814e-f0bcbf849c74",
+              "name": "executionData",
+              "value": "={{ $execution }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3296,
+        608
+      ],
+      "id": "f869327d-653d-4c35-b04a-ee1c3b0b7282",
+      "name": "Structure error inputs"
+    },
+    {
+      "parameters": {
+        "content": "## Error Handlers",
+        "height": 336,
+        "width": 384,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3232,
+        496
+      ],
+      "id": "e133759c-437a-4dca-94c8-6ec3f3cd7e75",
+      "name": "Sticky Note7"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        2624,
+        544
+      ],
+      "id": "46dd5ea9-2530-4243-a8a0-642f950a44f3",
+      "name": "Gemini 2.5 Flash",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "A1cv05BFQJTUmbQN",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b7033aa9-7ef5-4bdd-8071-46ad5581620e",
+              "name": "jobPost",
+              "value": "={{ $json }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2224,
+        208
+      ],
+      "id": "c6608d1c-a5e8-4e0d-bd60-79164c9195d2",
+      "name": "Set jobPost"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1bb6f595-98fe-40fd-b23e-d4487c28bab0",
+              "name": "applicant",
+              "value": "={{ $json }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2224,
+        384
+      ],
+      "id": "cb510036-ee6a-439e-8e99-e84c87610ae1",
+      "name": "setApplicant"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4acebc65-f9a2-4aa6-be6f-492007d069d7",
+              "name": "jobArchetype",
+              "value": "={{ $json }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2224,
+        528
+      ],
+      "id": "969588f9-27f2-4d6f-add5-e06bad6dc049",
+      "name": "Set jobArchetype"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2448,
+        416
+      ],
+      "id": "d1d958f7-dd1f-43a5-8084-0cc68a606051",
+      "name": "Merge jobPost:applicant"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2448,
+        208
+      ],
+      "id": "8cd5cb26-ae41-4add-9881-002635a5b78a",
+      "name": "Merge jobArchetypes:applicant-jobpost"
+    },
+    {
+      "parameters": {
+        "content": "## Persist Match Results\n",
+        "height": 544,
+        "width": 384,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3232,
+        -64
+      ],
+      "id": "6f9c03d5-0bea-4db8-9863-af9e054d1d54",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## Workflow Start",
+        "height": 560,
+        "width": 480,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1888,
+        144
+      ],
+      "id": "28c0e28e-17c0-47e8-8cba-f89b8a56aba3",
+      "name": "Sticky Note5"
+    },
+    {
+      "parameters": {
+        "content": "## Terminate Workflow\n",
+        "height": 592,
+        "width": 304,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3680,
+        128
+      ],
+      "id": "ae8b66c4-aa6b-4b8f-91ee-4a6f8d3ee1b6",
+      "name": "Sticky Note1"
+    }
+  ],
+  "connections": {
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Job Post Matches Target Role - Lite Check",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini 2.5 flash-lite": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Structured Output Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Model Selector",
+            "type": "ai_languageModel",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Job Post Matches Target Role - Lite Check": {
+      "main": [
+        [
+          {
+            "node": "Merge Target Job Eval Results",
+            "type": "main",
+            "index": 1
+          }
+        ],
+        [
+          {
+            "node": "Structure error inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter by Target Job Archetype Match: Lite": {
+      "main": [
+        [
+          {
+            "node": "Increment run count and retry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call [Job Scraper] 3:Evaluate job fit from professional profile",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Target Job Eval Results": {
+      "main": [
+        [
+          {
+            "node": "Save Job Post Archetype Match",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Filter by Target Job Archetype Match: Lite",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Model Selector": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Job Post Matches Target Role - Lite Check",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Target Job Eval Count": {
+      "main": [
+        [
+          {
+            "node": "Job Post Matches Target Role - Lite Check",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge Target Job Eval Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Increment run count and retry": {
+      "main": [
+        [
+          {
+            "node": "Set Target Job Eval Count",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Job Post Archetype Match": {
+      "main": [
+        [
+          {
+            "node": "Call [Job Scraper] 3:Evaluate job fit from professional profile",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Structure error inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Job Archetypes for Applicant": {
+      "main": [
+        [
+          {
+            "node": "Set jobArchetype",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Structure error inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Get Job Post",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Applicant Config",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Job Archetypes for Applicant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Job Post": {
+      "main": [
+        [
+          {
+            "node": "Set jobPost",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Structure error inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Applicant Config": {
+      "main": [
+        [
+          {
+            "node": "setApplicant",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Structure error inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structure error inputs": {
+      "main": [
+        [
+          {
+            "node": "Call 'Error Handler'",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Stop and Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini 2.5 Flash": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Model Selector",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set jobPost": {
+      "main": [
+        [
+          {
+            "node": "Merge jobPost:applicant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "setApplicant": {
+      "main": [
+        [
+          {
+            "node": "Merge jobPost:applicant",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Set jobArchetype": {
+      "main": [
+        [
+          {
+            "node": "Merge jobArchetypes:applicant-jobpost",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge jobPost:applicant": {
+      "main": [
+        [
+          {
+            "node": "Merge jobArchetypes:applicant-jobpost",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge jobArchetypes:applicant-jobpost": {
+      "main": [
+        [
+          {
+            "node": "Set Target Job Eval Count",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "pinData": {
+    "Start": [
+      {
+        "json": {
+          "applicantId": "d7d8502c-c0fd-460b-8fa3-1e5a64075687",
+          "jobPostId": "DICE:91155255:76af40b2d595cefa1c15b23342cc1c0d"
+        }
+      }
+    ]
+  },
+  "versionId": "e3503c7c-52e1-4ccd-9a84-a43e11ace03c",
+  "triggerCount": 0,
+  "tags": [
+    {
+      "createdAt": "2025-10-12T04:01:10.090Z",
+      "updatedAt": "2025-10-12T04:01:10.090Z",
+      "id": "2XUiaXeh9Oz4wHWL",
+      "name": "job-scraper"
+    }
+  ],
+  "shared": [
+    {
+      "createdAt": "2025-10-12T05:36:32.025Z",
+      "updatedAt": "2025-10-12T05:36:32.025Z",
+      "role": "workflow:owner",
+      "workflowId": "tUfyqBhjMDiUvS1P",
+      "projectId": "lSz39pDcSc9TvSEw",
+      "project": {
+        "createdAt": "2025-09-21T01:41:46.922Z",
+        "updatedAt": "2025-09-21T01:55:24.579Z",
+        "id": "lSz39pDcSc9TvSEw",
+        "name": "Travis your-email@example.com <your-email@example.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null
+      }
+    }
+  ]
+}

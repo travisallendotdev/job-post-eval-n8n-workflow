@@ -1,0 +1,637 @@
+{
+  "createdAt": "2025-10-12T03:40:29.914Z",
+  "updatedAt": "2025-10-30T06:00:21.698Z",
+  "id": "VFxeCKy9a5Liztko",
+  "name": "[Job Scraper] 1:check job posts against applicant config",
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "  INSERT INTO job_post_applicant (\n    \"jobPostId\", \"applicantId\", \n    \"hardFailPassCount\", \"hardFailFailCount\", \"hardFailResults\", \n    \"softFailPassCount\", \"softFailFailCount\", \"softFailResults\", \n    \"softFailDeepCheckPassCount\", \"softFailDeepCheckFailCount\", \"softFailDeepCheckResults\", \n    \"allResults\"\n  )\n  VALUES (\n    $1, $2,\n    $3, $4, CAST($5 AS JSONB),\n    $6, $7, CAST($8 AS JSONB),\n    $9, $10, CAST($11 AS JSONB),\n    CAST($12 AS JSONB)\n  )\n  ON CONFLICT (\"jobPostId\", \"applicantId\") DO UPDATE SET\n    \"jobPostId\" = EXCLUDED.\"jobPostId\",\n    \"applicantId\" = EXCLUDED.\"applicantId\",\n    \"hardFailPassCount\" = EXCLUDED.\"hardFailPassCount\",\n    \"hardFailFailCount\" = EXCLUDED.\"hardFailFailCount\",\n    \"hardFailResults\" = EXCLUDED.\"hardFailResults\",\n    \"softFailPassCount\" = EXCLUDED.\"softFailPassCount\",\n    \"softFailFailCount\" = EXCLUDED.\"softFailFailCount\",\n    \"softFailResults\" = EXCLUDED.\"softFailResults\",\n    \"softFailDeepCheckPassCount\" = EXCLUDED.\"softFailDeepCheckPassCount\",\n    \"softFailDeepCheckFailCount\" = EXCLUDED.\"softFailDeepCheckFailCount\",\n    \"softFailDeepCheckResults\" = EXCLUDED.\"softFailDeepCheckResults\",\n    \"allResults\" = EXCLUDED.\"allResults\"\n  RETURNING *;",
+        "options": {
+          "queryReplacement": "={{ $json.jobPost.id }}, {{ $json.applicant.id }},\n{{ $json.checkResults.hardFail.passCount }},{{ $json.checkResults.hardFail.failCount }},{{ $json.checkResults.hardFail.results }},\n{{ $json.checkResults.softFail.passCount }},{{ $json.checkResults.softFail.failCount }},{{ $json.checkResults.softFail.results }},\n{{ $json.checkResults.softFailDeepCheck.passCount }},{{ $json.checkResults.softFailDeepCheck.failCount }},{{ $json.checkResults.softFailDeepCheck.results }},\n{{ $json.checkResults.all.results }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2192,
+        352
+      ],
+      "id": "9fccad17-f70e-45c5-bfeb-ad85b27384e3",
+      "name": "Save job_post_applicant",
+      "retryOnFail": true,
+      "credentials": {
+        "postgres": {
+          "id": "v4cwf9Ll6e0lzKIK",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Add a new field called 'myNewField' to the JSON of the item\n\nfunction assert(isAssertionTruthy, errorMessage) {\n  if(!isAssertionTruthy) {\n    throw new Error(errorMessage);\n  }\n}\n\nconst filterMap = new Map();\nconst filterName = {\n  // Hard Fail Filters\n  postingSource: 'postingSource',\n  employmentType: 'employmentType',\n  workLocationType: 'workLocationType',\n  driversLicense: 'driversLicense',\n  // Soft Fail Filters\n  stateLocal: 'stateLocal', // ok for remote jobs\n  educationLevel: 'educationLevel', // may be ok depending on work experience exception\n  workExperienceExceptionYears: 'workExperienceExceptionYears' // used to bypass education level filter\n}\n\nconst filterType = {\n  hard_fail: 'hard_fail',\n  soft_fail: 'soft_fail'\n}\nconst hardFailFilterNames = new Set([\n  filterName.postingSource,\n  filterName.employmentType,\n  filterName.workLocationType,\n  filterName.driversLicense,\n])\n\nfunction createFilter(name) {\n  if(!(name in filterName)) {\n    throw new Error(`Invalid filter name: ${name}`);\n  }\n\n  const type = hardFailFilterNames.has(name) ? filterType.hard_fail : filterType.soft_fail;\n  \n  return {\n    fail(reason) {\n      filterMap.set(name, {\n        isSatisfied: false,\n        reason,\n        type,\n      })\n\n      return createFilter(name);\n    },\n    pass(reason) {\n      filterMap.set(name, {\n        isSatisfied: true,\n        reason,\n        type,\n      })\n\n      return createFilter(name);\n    }\n  }\n}\n\nfunction isFilterBypassed(filter) {\n  // Bypass check if filter array is empty\n  if(Array.isArray(filter)) {\n    return filter.length === 0;\n  }\n\n  // Otherwise, only bypass check if filter is explicitly null\n  return filter === null\n}\n\nfunction evaluateValueInAllowedValuesFilter(filterName, value, allowedValues) {\n  assert(Array.isArray(allowedValues), `Expected allowedValues to be an array, but received ${typeof allowedValues} in filter ${filterName}`);\n  assert(value !== undefined, `Expected value to not be undefined in filter ${filterName}`);\n\n  const filter = createFilter(filterName);\n  \n  if(isFilterBypassed(allowedValues)) {\n    filter.pass(`allowed values is empty, bypassing check for value ${value}`);\n    \n    return filter;\n  }\n\n  const joinedAllowedValues = allowedValues.map(v => `'${v}'`).join(' | ');\n  \n  if (!allowedValues.includes(value)) {\n    filter.fail(`value: '${value}' not found in allowed values: ${joinedAllowedValues}`);\n    \n    return filter;\n  }\n\n  filter.pass(`value: '${value}' found in allowed values: ${joinedAllowedValues}`);\n  \n  return filter;\n}\n\nfunction evaluateValueGreaterThanFilterValue(filterName, value, filterValue) {\n  assert(value !== undefined, 'Expected value to defined, but received undefined');\n  const filter = createFilter(filterName);\n  \n  if(isFilterBypassed(filterValue)) {\n    filter.pass(`comparison value is empty, bypassing check for value '${value}'`);\n    \n    return filter;\n  }\n\n  if(value === null) {\n    filter.fail(`value is empty and cannot be compared`)\n\n    return filter;\n  }\n\n  if(value >= filterValue) {\n    filter.pass(`comparison value: '${value}' is greater than or equal to comparrison value ${filterValue}`) \n\n    return filter;\n  }\n\n  filter.fail(`comparison value: '${value}' is not greater than or equal to comparrison value ${filterValue}`);\n\n  return filter;\n}\n\n\n\nconst jobPost = $('Get Job Post').first().json;\nconst applicantPreferences = $json.preferences;\n\n// Applicant filter config\nconst jobPostState = jobPost.location.state;\nconst filterByStates = applicantPreferences.locationStatesFilter;\nevaluateValueInAllowedValuesFilter(filterName.stateLocal, jobPostState, filterByStates);\n\nconst jobPostPostingSource = jobPost.source.postingSource;\nconst filterByPostingSource = applicantPreferences.sourcePostingSourceFilter;\nevaluateValueInAllowedValuesFilter(filterName.postingSource, jobPostPostingSource, filterByPostingSource);\n\nconst jobPostEducationRequirement = jobPost.educationRequirement;\nconst filterByEducationLevel = applicantPreferences.eductionRequirementFilter;\nevaluateValueInAllowedValuesFilter(filterName.educationLevel, jobPostEducationRequirement, filterByEducationLevel);\n\nconst jobPostEmploymentType = jobPost.employmentType\nconst filterByEmploymentType = applicantPreferences.employmentTypeFilter\nevaluateValueInAllowedValuesFilter(filterName.employmentType, jobPostEmploymentType, filterByEmploymentType)\n\nconst jobPostWorkLocationType = jobPost.workLocationType\nconst filterByWorkLocationType = applicantPreferences.workLocationTypeFilter\nevaluateValueInAllowedValuesFilter(filterName.workLocationType, jobPostWorkLocationType, filterByWorkLocationType)\n\nconst jobPostDriversLicenseRequired = jobPost.driversLicenseRequired\nconst filterByRequiresDriversLicense = applicantPreferences.driversLicenseRequiredFilter\nevaluateValueInAllowedValuesFilter(filterName.driversLicense, jobPostDriversLicenseRequired, filterByRequiresDriversLicense)\n\nconst jobPostWorkExperienceExceptionYears = jobPost.educationException.numYears;\nconst filterByWorkExperienceExceptionYears = applicantPreferences.workExperienceYearsMax;\nevaluateValueGreaterThanFilterValue(filterName.workExperienceExceptionYears, jobPostWorkExperienceExceptionYears, filterByWorkExperienceExceptionYears);\n\nconst isHardFailFilter = (filter) => filter.type === filterType.hard_fail;\nconst isSoftFailFilter = (filter) => filter.type === filterType.soft_fail;\n\nconst resultList = Array.from(filterMap.entries()).map(([filter, filterValue]) => ({filter, ...filterValue}))\n\nconst countPassedFilterChecks = (filterResults) => filterResults.reduce((count, filter) => count + Number(filter.isSatisfied), 0)\n\nconst hardFailChecks = resultList.filter((f) => isHardFailFilter(f))\nconst softFailChecks = resultList.filter((f) => isSoftFailFilter(f))\n\nconst buildCheckResult = (checkResultList) => {\n  const passCount = countPassedFilterChecks(checkResultList)\n  return {\n    passCount,\n    failCount: checkResultList.length - passCount,\n    results: checkResultList,\n    filterIsSatsified: Object.fromEntries(checkResultList.map((f) => [f.filter, f.isSatisfied]))\n  }\n}\n\nconst hardFail = buildCheckResult(hardFailChecks);\nconst softFail = buildCheckResult(softFailChecks);\nconst softFailDeepCheck = buildCheckResult([]);\n\nconst allBasic = buildCheckResult(resultList);\n\nconst all = {\n  passCount: allBasic.passCount,\n  hardFailFailureCount: hardFail.failCount,\n  softFailFailureCount: softFail.failCount,\n  deepCheckFailCount: 0,\n  filterIsSatsified: allBasic.filterIsSatsified,\n  results: allBasic.results,\n}\n\nreturn $input.item.json.filterCheck = {\n  applicant: {\n    id: $json.id,\n    name: $json.name,\n    email: $json.email,\n    phone: $json.phone,\n  },\n  jobPost:  jobPost,\n  checkResults: {\n    hardFail,\n    softFail,\n    softFailDeepCheck,\n    all,\n  }\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1536,
+        320
+      ],
+      "id": "a2bd15ba-e2b9-4dfb-b510-4521c7e349a9",
+      "name": "Run Applicant Filter Check"
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "applicant",
+          "mode": "list",
+          "cachedResultName": "applicant"
+        },
+        "limit": 1,
+        "where": {
+          "values": [
+            {
+              "column": "id",
+              "value": "={{ $('Start').item.json.applicantId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1328,
+        320
+      ],
+      "id": "33f3b77c-7251-408c-b022-e48ab882a504",
+      "name": "Get Applicant Config",
+      "retryOnFail": true,
+      "credentials": {
+        "postgres": {
+          "id": "v4cwf9Ll6e0lzKIK",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "20b25b6c-9f87-48ce-a4e8-f71f8de6b0be",
+                    "leftValue": "={{ $json.checkResults.softFail.failCount }}",
+                    "rightValue": 0,
+                    "operator": {
+                      "type": "number",
+                      "operation": "gt"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "soft fail"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.checkResults.hardFail.failCount }}",
+                    "rightValue": 0,
+                    "operator": {
+                      "type": "number",
+                      "operation": "gt"
+                    },
+                    "id": "04fc834b-e272-4eb6-bf92-14687a3919f4"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "hard fail"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "pass"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1760,
+        304
+      ],
+      "id": "1753bf05-0d90-4293-b786-be30e27f71b6",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst jobPost = $json.jobPost\n// Add a new field called 'myNewField' to the JSON of the item\n\nconst checkResults = $json.checkResults;\n\nconst filterType = {\n  soft_fail_deep_check: 'soft_fail_deep_check'\n}\n\nfunction addSoftFailDeepCheckResult(filterName, isSatisfied, reason) {\n  if(!filterName?.length) {\n    throw new Error('filterName must be specified')\n  }\n  \n  if(![true, false].includes(isSatisfied)) {\n    throw new Error('isSatisfied must be provided as a boolean')\n  }\n\n  if(!reason?.length) {\n    throw new Error('reason must be specified')\n  }\n  \n  const check = { filter: filterName, isSatisfied, reason, type: filterType.soft_fail_deep_check }\n\n  Object.defineProperty(checkResults.softFailDeepCheck.filterIsSatsified, filterName, {\n    value: isSatisfied, enumerable: true, writable: true, configurable: true\n  });\n  checkResults.softFailDeepCheck.results.push(check)\n  \n  Object.defineProperty(checkResults.all.filterIsSatsified, filterName, {\n    value: isSatisfied, enumerable: true, writable: true, configurable: true\n  });\n  checkResults.all.results.push(check)\n  \n  if(isSatisfied) {\n    checkResults.softFailDeepCheck.passCount++\n    checkResults.all.passCount++\n  } else {\n    checkResults.softFailDeepCheck.failCount++\n    checkResults.all.deepCheckFailCount++\n  }\n  \n  return check;\n}\n\nfunction checkIfWorkLocationCompatibile() {\n  const filterName = 'workLocationCompatible'\n  if(jobPost.workLocationType === 'remote') {\n    return addSoftFailDeepCheckResult(filterName, true, `job post work location type is 'remote' and is not dependent on physical location`)\n  }\n\n  const isStateLocalSatisfied = checkResults.softFail.filterIsSatsified.stateLocal\n  const reason = isStateLocalSatisfied\n    ? `work location type is set to ${jobPost.workLocationType}, but job is in allowed states`\n    : `work location type is set to ${jobPost.workLocationType}, and job location is not in allowed states`\n\n  return addSoftFailDeepCheckResult(filterName, isStateLocalSatisfied, reason)\n}\n\nfunction checkIfEducationRequirementBypassedByWorkExperience() {\n  const filterName = 'educationRequirementWorkExperienceBypass';\n  const isJobPostEducationExceptionAllowed = jobPost.educationException.allowed\n  const { \n    educationLevel: isEducationLevelFilterSatisfied, \n    workExperienceExceptionYears: isWorkExperienceExceptionYearsFilterSatisfied,\n  } = checkResults.softFail.filterIsSatsified\n  \n  if(isEducationLevelFilterSatisfied) {\n    return addSoftFailDeepCheckResult(filterName, true, 'education level filter is satisfied');\n  } else if(isJobPostEducationExceptionAllowed === false) {\n    return addSoftFailDeepCheckResult(filterName, false, 'job post does not allow an exception to education requirement for relevant work experience')\n  } else if(isWorkExperienceExceptionYearsFilterSatisfied) {\n    return addSoftFailDeepCheckResult(\n      filterName, \n      true, \n      'job post allows for education level exception for work experience, and work experience min years filter was satisfied'\n    )\n  }\n\n  return addSoftFailDeepCheckResult(\n    filterName, \n    false, \n    'job post allows for education level exception for work experience, but work experience min years filter was not satisfied'\n  )\n}\n\ncheckIfEducationRequirementBypassedByWorkExperience();\n\ncheckIfWorkLocationCompatibile();\n\nreturn $input.item;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        192
+      ],
+      "id": "99e14327-d9c0-439f-808d-14213bba02de",
+      "name": "Deep Check Soft Failures"
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "applicantId"
+            },
+            {
+              "name": "jobPostId"
+            }
+          ]
+        }
+      },
+      "id": "72402492-7b4e-45bb-ad26-4f8aa7a40406",
+      "typeVersion": 1.1,
+      "name": "Start",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "position": [
+        832,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "job_post",
+          "mode": "list",
+          "cachedResultName": "job_post"
+        },
+        "limit": 1,
+        "where": {
+          "values": [
+            {
+              "column": "id",
+              "value": "={{ $json.jobPostId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1040,
+        320
+      ],
+      "id": "d3177807-9ee6-456b-80d4-84ab74d43ea2",
+      "name": "Get Job Post",
+      "retryOnFail": true,
+      "credentials": {
+        "postgres": {
+          "id": "v4cwf9Ll6e0lzKIK",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "tUfyqBhjMDiUvS1P",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/tUfyqBhjMDiUvS1P",
+          "cachedResultName": "[Job Post] 2:Evaluate job post against applicant job archetypes"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "applicantId": "={{ $json.applicantId }}",
+            "jobPostId": "={{ $json.jobPostId }}"
+          },
+          "matchingColumns": [
+            "raw_toJsonString",
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "applicantId",
+              "displayName": "applicantId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "jobPostId",
+              "displayName": "jobPostId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2912,
+        352
+      ],
+      "name": "Call [Job Post] Evaluate job post against applicant job archetypes",
+      "id": "66297794-68f3-4c27-8922-cfaf9129d00a"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "49563a9b-8916-4fe5-b641-c2a5a7179a7e",
+              "leftValue": "={{ $json.hardFailFailCount }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "d006a1de-53d5-4668-a538-96bbfda461b0",
+              "leftValue": "={{  $json.softFailDeepCheckFailCount }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        2544,
+        352
+      ],
+      "id": "d9636d1e-ac25-46fe-9e8b-280e812bc4c8",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "sLTJuqgFGlUNwanu",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/sLTJuqgFGlUNwanu",
+          "cachedResultName": "Error Handler"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "errorData": "={{ $json }}",
+            "executionData": "={{ $execution }}"
+          },
+          "matchingColumns": [
+            "errorData"
+          ],
+          "schema": [
+            {
+              "id": "errorData",
+              "displayName": "errorData",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object",
+              "removed": false
+            },
+            {
+              "id": "executionData",
+              "displayName": "executionData",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        2880,
+        912
+      ],
+      "id": "0885b607-e439-46af-a35b-f196939d8e81",
+      "name": "Call 'Error Handler'"
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ $json.error || 'Unknown error'}}"
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        2880,
+        1104
+      ],
+      "id": "2c689098-f37a-4c52-ac7f-35b2fb5bb7c0",
+      "name": "Stop and Error"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "043a8774-b45f-4365-9833-76d6e1687f65",
+              "name": "error",
+              "value": "={{ $json?.error || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "8575045c-d674-49b6-9305-c99abc5a7b08",
+              "name": "errorData",
+              "value": "={{ $json }}",
+              "type": "object"
+            },
+            {
+              "id": "4c308a81-78de-4233-814e-f0bcbf849c74",
+              "name": "executionData",
+              "value": "={{ $execution }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2592,
+        976
+      ],
+      "id": "71833caa-7a9b-4845-8d95-fde4ab6c4b88",
+      "name": "Structure error inputs"
+    },
+    {
+      "parameters": {
+        "content": "## Error Handlers",
+        "height": 448,
+        "width": 544
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2496,
+        832
+      ],
+      "id": "a55cf447-af8b-4488-abaf-90d2ef9180ca",
+      "name": "Sticky Note7"
+    }
+  ],
+  "connections": {
+    "Run Applicant Filter Check": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Deep Check Soft Failures",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save job_post_applicant",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save job_post_applicant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deep Check Soft Failures": {
+      "main": [
+        [
+          {
+            "node": "Save job_post_applicant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save job_post_applicant": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Structure error inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Applicant Config": {
+      "main": [
+        [
+          {
+            "node": "Run Applicant Filter Check",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Structure error inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Get Job Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Job Post": {
+      "main": [
+        [
+          {
+            "node": "Get Applicant Config",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Structure error inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "Call [Job Post] Evaluate job post against applicant job archetypes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structure error inputs": {
+      "main": [
+        [
+          {
+            "node": "Call 'Error Handler'",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Stop and Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "pinData": {
+    "Start": [
+      {
+        "json": {
+          "applicantId": "d7d8502c-c0fd-460b-8fa3-1e5a64075687",
+          "jobPostId": "DICE:90922487:23346198"
+        }
+      }
+    ]
+  },
+  "versionId": "06d2e507-faa1-4de9-a355-e5ff77402644",
+  "triggerCount": 0,
+  "tags": [
+    {
+      "createdAt": "2025-10-12T04:01:10.090Z",
+      "updatedAt": "2025-10-12T04:01:10.090Z",
+      "id": "2XUiaXeh9Oz4wHWL",
+      "name": "job-scraper"
+    }
+  ],
+  "shared": [
+    {
+      "createdAt": "2025-10-12T03:40:29.914Z",
+      "updatedAt": "2025-10-12T03:40:29.914Z",
+      "role": "workflow:owner",
+      "workflowId": "VFxeCKy9a5Liztko",
+      "projectId": "lSz39pDcSc9TvSEw",
+      "project": {
+        "createdAt": "2025-09-21T01:41:46.922Z",
+        "updatedAt": "2025-09-21T01:55:24.579Z",
+        "id": "lSz39pDcSc9TvSEw",
+        "name": "Travis your-email@example.com <your-email@example.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null
+      }
+    }
+  ]
+}

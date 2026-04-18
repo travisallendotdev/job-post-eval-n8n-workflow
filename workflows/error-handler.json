@@ -1,0 +1,125 @@
+{
+  "createdAt": "2025-10-15T02:26:56.017Z",
+  "updatedAt": "2025-10-15T04:14:09.560Z",
+  "id": "sLTJuqgFGlUNwanu",
+  "name": "Error Handler",
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "errorData",
+              "type": "object"
+            },
+            {
+              "name": "executionData",
+              "type": "object"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "a6dc4fd0-f28e-4ab5-9451-c51fc600b9ff",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "CREATE TABLE IF NOT EXISTS workflow_error (\n  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),\n  error_data JSONB NOT NULL,\n  execution_data JSONB NOT NULL,\n  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP\n);",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        208,
+        -144
+      ],
+      "id": "1cf06b43-0efb-4634-9314-6bbd77cada32",
+      "name": "Ensure Table: workflow_error",
+      "credentials": {
+        "postgres": {
+          "id": "v4cwf9Ll6e0lzKIK",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO workflow_error (\n  error_data,\n  execution_data\n)\nVALUES (\n  $1::JSONB,\n  $2::JSONB\n)",
+        "options": {
+          "queryReplacement": "={{ \n  [\n    $json.errorData.toJsonString(),\n    $json.executionData.toJsonString()\n  ]\n}}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        208,
+        144
+      ],
+      "id": "e85b378f-b793-43d8-a59c-b8925acad606",
+      "name": "Insert workflow_error",
+      "credentials": {
+        "postgres": {
+          "id": "v4cwf9Ll6e0lzKIK",
+          "name": "Postgres account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Ensure Table: workflow_error",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Insert workflow_error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "pinData": {},
+  "versionId": "d29e69ed-3bc0-401c-b631-d0385b946be5",
+  "triggerCount": 0,
+  "tags": [],
+  "shared": [
+    {
+      "createdAt": "2025-10-15T02:26:56.017Z",
+      "updatedAt": "2025-10-15T02:26:56.017Z",
+      "role": "workflow:owner",
+      "workflowId": "sLTJuqgFGlUNwanu",
+      "projectId": "lSz39pDcSc9TvSEw",
+      "project": {
+        "createdAt": "2025-09-21T01:41:46.922Z",
+        "updatedAt": "2025-09-21T01:55:24.579Z",
+        "id": "lSz39pDcSc9TvSEw",
+        "name": "Travis your-email@example.com <your-email@example.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null
+      }
+    }
+  ]
+}

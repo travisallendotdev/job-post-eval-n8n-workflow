@@ -1,0 +1,472 @@
+{
+  "createdAt": "2025-10-17T19:01:31.303Z",
+  "updatedAt": "2025-10-30T05:43:46.125Z",
+  "id": "kqfPtkce8l1r0tft",
+  "name": "Intake",
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Categorize Trusted Data\n",
+        "height": 224,
+        "width": 352
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -352,
+        -320
+      ],
+      "id": "230e79dd-ac6d-441e-a8df-798949f69cbf",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "85d07b9a-631b-4d76-952d-21b7493fe6b4",
+              "name": "id",
+              "value": "={{ [\"DICE\", $json.body.postIds.siteId, $json.body.postIds.positionId].join(':') }}",
+              "type": "string"
+            },
+            {
+              "id": "a1053fab-eda8-41e8-954b-182fdb15b2c7",
+              "name": "raw",
+              "value": "={{ $json.body }}",
+              "type": "object"
+            },
+            {
+              "id": "a9e3c8e5-688e-4f4e-aa8b-15394ac6bdd8",
+              "name": "source.name",
+              "value": "dice.com",
+              "type": "string"
+            },
+            {
+              "id": "b318c26b-e28b-4c3d-9aec-f8c833c3c684",
+              "name": "source.url",
+              "value": "={{ $json.body.url }}",
+              "type": "string"
+            },
+            {
+              "id": "9b1f461f-286e-4379-9914-cc70940c7a69",
+              "name": "source.siteId",
+              "value": "={{ $json.body.postIds.siteId }}",
+              "type": "string"
+            },
+            {
+              "id": "ed1740e7-1756-4805-9c9b-d0049db8159f",
+              "name": "source.positionId",
+              "value": "={{ $json.body.postIds.positionId }}",
+              "type": "string"
+            },
+            {
+              "id": "770b546b-6ca1-4e33-9806-d92ae4c1c71d",
+              "name": "trusted.title",
+              "value": "={{ $json.body.title }}",
+              "type": "string"
+            },
+            {
+              "id": "ce8b064b-966a-4306-b0b1-f15192b3ad6c",
+              "name": "trusted.company",
+              "value": "={{ $json.body.company }}",
+              "type": "object"
+            },
+            {
+              "id": "480d20df-2f9f-43fb-abfb-783a0003b517",
+              "name": "postedDateRef",
+              "value": "={{ $json.body.postedDate }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": "={{ false }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -240,
+        -256
+      ],
+      "id": "c5c9b1d2-f262-4b2b-89ca-0334dd0a1794",
+      "name": "Dice|CategorizeTrusted"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfe858e7-13c9-4fce-9c12-a7de509afebc",
+              "name": "id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "32c2dac5-55ed-476a-ba5c-ab7adda96896",
+              "name": "raw",
+              "value": "={{ $json.raw }}",
+              "type": "object"
+            },
+            {
+              "id": "ec402852-db13-485b-9832-4fc356e6d9b1",
+              "name": "source",
+              "value": "={{ $json.source }}",
+              "type": "object"
+            },
+            {
+              "id": "9e62cb18-16e3-48df-8562-f5d708859c21",
+              "name": "trusted",
+              "value": "={{ $json.trusted }}",
+              "type": "object"
+            },
+            {
+              "id": "2311dded-5e2a-456d-a877-96c978eb5d9e",
+              "name": "postedDateRef",
+              "value": "={{ $json.postedDateRef }}",
+              "type": "string"
+            },
+            {
+              "id": "df197b3b-5b29-465f-9e11-c3f8eeab35d3",
+              "name": "raw.applicantId",
+              "value": "d7d8502c-c0fd-460b-8fa3-1e5a64075687",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "dotNotation": true
+        }
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        16
+      ],
+      "id": "24b13037-c0e0-45b2-a55e-eb887a19301d",
+      "name": "All|Normalize",
+      "notesInFlow": true,
+      "notes": "Hard-coded applicant ID included"
+    },
+    {
+      "parameters": {
+        "content": "## Applicant ID is hard-coded",
+        "height": 224,
+        "width": 336,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        96,
+        -32
+      ],
+      "id": "280b9835-223f-427f-8853-f1c0414b29e2",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "content": "## Dice.com:",
+        "height": 224,
+        "width": 160
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -656,
+        -336
+      ],
+      "id": "2fed51da-6839-42f6-a41b-3a5423024080",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "intake/dice",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -624,
+        -256
+      ],
+      "id": "cb6dd6a4-a8c0-420b-a66f-640deec73646",
+      "name": "Dice|Webhook",
+      "webhookId": "803884c1-b151-47b5-86fd-19251f8302f2"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO unprocessed_job_post(\n  id, \n  \"raw\", \n  source, \n  trusted, \n  \"postedDateRef\"\n)\nVALUES ($1, $2, $3, $4, $5)\nON CONFLICT (id) DO UPDATE SET\n  \"raw\" = EXCLUDED.\"raw\", \n  source = EXCLUDED.source, \n  trusted = EXCLUDED.trusted, \n  \"postedDateRef\" = EXCLUDED.\"postedDateRef\"\nRETURNING *",
+        "options": {
+          "queryReplacement": "={{ \n  [\n    $json.id,\n    $json.raw.toJsonString(),\n    $json.source.toJsonString(),\n    $json.trusted.toJsonString(),\n    $json.postedDateRef\n  ]\n}}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        448,
+        16
+      ],
+      "id": "b33a498a-ddaa-45b2-969e-919540aaab8b",
+      "name": "Insert unprocessed job posts",
+      "credentials": {
+        "postgres": {
+          "id": "v4cwf9Ll6e0lzKIK",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "3ZmeGrpKPKILHo2n",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/3ZmeGrpKPKILHo2n",
+          "cachedResultName": "[Job Scraper] 0:Entry Point"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "useModel": "lite",
+            "id": "={{ $json.id }}",
+            "runType": "initial",
+            "applicantId": "={{ $('All|Normalize').item.json.raw.applicantId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "useModel",
+              "displayName": "useModel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "runType",
+              "displayName": "runType",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "applicantId",
+              "displayName": "applicantId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        656,
+        16
+      ],
+      "id": "891c158c-5742-40b7-aa52-8feff71d8b6c",
+      "name": "Call '[Job Scraper] 0:Entry Point'"
+    }
+  ],
+  "connections": {
+    "Dice|CategorizeTrusted": {
+      "main": [
+        [
+          {
+            "node": "All|Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "All|Normalize": {
+      "main": [
+        [
+          {
+            "node": "Insert unprocessed job posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dice|Webhook": {
+      "main": [
+        [
+          {
+            "node": "Dice|CategorizeTrusted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert unprocessed job posts": {
+      "main": [
+        [
+          {
+            "node": "Call '[Job Scraper] 0:Entry Point'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "pinData": {
+    "Dice|Webhook": [
+      {
+        "json": {
+          "headers": {
+            "host": "YOUR_NAS_IP:55678",
+            "connection": "keep-alive",
+            "content-type": "application/json",
+            "accept": "*/*",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "gzip, deflate",
+            "content-length": "5985"
+          },
+          "params": {},
+          "query": {},
+          "body": {
+            "url": "https://www.dice.com/job-detail/009313c9-9bbf-4ca4-952f-9e30a6a733b5",
+            "title": "Application Support Engineer (Systems Engineer) - Remote",
+            "skills": [
+              "Finance",
+              "Innovation",
+              "Service Desk",
+              "Service Level",
+              "Testing",
+              "Documentation",
+              "Application Support",
+              "Incident Management",
+              "UI",
+              "Management",
+              "Open Systems",
+              "Technical Communication",
+              "Multitasking",
+              "Information Technology",
+              "Computer Science",
+              "Application Development",
+              "Red Hat Enterprise Linux",
+              "Linux",
+              "Artificial Intelligence",
+              "DevOps",
+              "Oracle",
+              "Database",
+              "Splunk",
+              "Dynamics",
+              "BMC Control-M",
+              "Scheduling",
+              "Insurance",
+              "FSA",
+              "Training",
+              "Coaching",
+              "Banking"
+            ],
+            "company": {
+              "name": "Zions Bank",
+              "profileUrl": "https://www.dice.com/company-profile/08e5f96c-8cb4-455e-9561-685611462385?companyname=Zions Bank",
+              "description": ""
+            },
+            "location": "Remote|On Site",
+            "employmentType": "Full Time",
+            "workLocationType": "Remote|On Site",
+            "postedDate": "Posted 13 days ago |  Updated 13 days ago",
+            "postIds": {
+              "siteId": "90922487",
+              "positionId": "23328083"
+            },
+            "overviewProperties": [
+              {
+                "property": "locationDetails",
+                "values": [
+                  "Remote",
+                  "On Site"
+                ]
+              },
+              {
+                "property": "payDetails",
+                "values": [
+                  "USD 100,000.00 - 130,000.00 per year"
+                ]
+              },
+              {
+                "property": "employmentDetails",
+                "values": [
+                  "Full Time"
+                ]
+              }
+            ],
+            "description": "Zions Bancorporation's Enterprise Technology and Operations team is transforming what it means to work for a financial institution. With a commitment to technology and innovation, we have been providing our community, clients and colleagues the best experience possible for over 150 years. Help us transform our workforce of the future, today.  \n  \nWe are currently seeking an experienced **Application Support Engineer (Systems Engineer)** that understands the BaNCS application and how it integrates with the different components/processes within the Bank. The primary purpose of this position is to provide third-tier applications support for existing and new applications. The **Application Support Engineer** works with the service desk and IT personnel, operational analysts, developers, testers, business analysts, vendors and customers to ensure thorough analysis of incidents and business circumstances involved. The **Application Support Engineer** will ensure resolution of Service Desk incidents of medium and high complexity in accordance with established standards, policies, procedures, configuration guidelines and service level agreements for applications. This is an excellent opportunity within a dynamic group in our organization.  \n  \n**Responsibilities:**  \n\n*   Troubleshooting and testing to identify the possible cause of incidents\n*   Determining the appropriate course of action to resolve the issues with minimal business disruption\n*   Setup and maintain critical alerting for the application\n*   Installing and maintaining banking applications in production, staging, test and DR environments including new releases, enhancements and upgrades. The Engineer will serve as liaison between departments and prepare necessary documentation in the support of various applications.\n*   Utilize application knowledge to effectively troubleshoot, diagnose and resolve problems.\n*   Escalate inquiries to business partner and third-party vendor to resolve system issues and acts as a liaison until problem is resolved.\n*   Partner with vendor for the assigned application to learn from them as much as possible\n*   Available for 24/7 On Call rotation as needed to support the BaNCS application\n\n  \n**Qualifications:**  \n\n*   Prior application support engineering experience, and must possess strong analysis, issue management, and user interface/management skills.\n*   Advanced knowledge as a generalist or specialist of two or more open system applications in a production environment, including the technologies supporting those applications.\n*   Expert analysis, trouble shooting, technical and non-technical communication skills, both verbal and written.\n*   Ability to meet deadlines, multitask, work well under pressure and changing environments.\n*   Bachelors in Information Technology, Computer Science, Business or a related field and 6+ years experience with applications, systems, application development and support or other directly related experience. A combination of education and experience may meet qualifications.\n*   Red Hat Enterprise Linux is a plus\n*   Digital.ai / DevOps is a plus\n*   Oracle / Database is a pus\n*   Splunk / Nimsoft / App Dynamics / Application Monitoring is a plus\n*   Control-M / Application Job Automation Scheduling is a plus\n\n  \n**Location:**  \n  \nThis position can be located 100% remote within the United States or located at the new Zions Technology Center in Midvale, UT.  \n  \nPay Range: $100,000 - $130,000 (Based upon relatable skills/experience)  \n  \n**Benefits:**  \n\n*   Medical, Dental and Vision Insurance - START DAY ONE!\n*   Life and Disability Insurance, Paid Parental Leave and Adoption Assistance\n*   Health Savings (HSA), Flexible Spending (FSA) and dependent care accounts\n*   Paid Training, Paid Time Off (PTO) and 11 Paid Federal Holidays\n*   401(k) plan with company match, Profit Sharing, competitive compensation in line with work experience\n*   Mental health benefits including coaching and therapy sessions\n*   Tuition Reimbursement for qualifying employees\n*   Employee Ambassador preferred banking products\n\n  \n**Apply now if you have a passion for impactful outcomes, enjoy working collaboratively with co-workers, and want to make a difference for the clients and communities we serve.**\n\nEmployers have access to artificial intelligence language tools (\u201cAI\u201d) that help generate and enhance job descriptions and AI may have been used to create this description. The position description has been reviewed for accuracy and Dice believes it to correctly reflect the job opportunity.\n\nReport this job\n\n*   Dice Id: 90922487\n*   Position Id: 23328083\n*   Posted 13 days ago",
+            "salary": "USD 100,000.00 - 130,000.00 per year",
+            "applicantId": "d7d8502c-c0fd-460b-8fa3-1e5a64075687"
+          },
+          "webhookUrl": "https://YOUR_N8N_HOST/webhook/intake/dice",
+          "executionMode": "production"
+        }
+      }
+    ]
+  },
+  "versionId": "fdd623db-11b4-4b0f-9e02-2de2607e802f",
+  "triggerCount": 1,
+  "tags": [],
+  "shared": [
+    {
+      "createdAt": "2025-10-17T19:01:31.303Z",
+      "updatedAt": "2025-10-17T19:01:31.303Z",
+      "role": "workflow:owner",
+      "workflowId": "kqfPtkce8l1r0tft",
+      "projectId": "lSz39pDcSc9TvSEw",
+      "project": {
+        "createdAt": "2025-09-21T01:41:46.922Z",
+        "updatedAt": "2025-09-21T01:55:24.579Z",
+        "id": "lSz39pDcSc9TvSEw",
+        "name": "Travis your-email@example.com <your-email@example.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null
+      }
+    }
+  ]
+}

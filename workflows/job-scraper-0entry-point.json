@@ -1,0 +1,838 @@
+{
+  "createdAt": "2025-09-29T00:25:33.724Z",
+  "updatedAt": "2025-10-30T05:58:56.521Z",
+  "id": "3ZmeGrpKPKILHo2n",
+  "name": "[Job Scraper] 0:Entry Point",
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Basic Job Details Extraction",
+        "height": 928,
+        "width": 1024
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        368,
+        -352
+      ],
+      "id": "7b6e547c-217c-4636-875f-edf80322656f",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "  INSERT INTO job_post (\n    id, \n    source, \n    title, \n    company, \n    location, \n    \"employmentType\",\n    \"educationRequirement\", \n    \"educationException\", \n    \"workLocationType\",\n    \"postedDate\", \n    salary, \n    \"driversLicenseRequired\", \n    requirements,\n    description\n  )\n  VALUES (\n    $1, \n    $2::jsonb, \n    $3, \n    $4::jsonb,\n    $5::jsonb, \n    $6,\n    $7, \n    $8::jsonb, \n    $9, \n    $10, \n    $11::jsonb,\n    $12,\n    $13::jsonb,\n    $14::jsonb\n  )\n  ON CONFLICT (id) DO UPDATE SET\n    source = EXCLUDED.source,\n    title = EXCLUDED.title,\n    company = EXCLUDED.company,\n    location = EXCLUDED.location,\n    \"employmentType\" = EXCLUDED.\"employmentType\",\n    \"educationRequirement\" = EXCLUDED.\"educationRequirement\",\n    \"educationException\" = EXCLUDED.\"educationException\",\n    \"workLocationType\" = EXCLUDED.\"workLocationType\",\n    \"postedDate\" = EXCLUDED.\"postedDate\",\n    salary = EXCLUDED.salary,\n    \"driversLicenseRequired\" = EXCLUDED.\"driversLicenseRequired\",\n    requirements = EXCLUDED.requirements,\n    description = EXCLUDED.description\n  RETURNING *;",
+        "options": {
+          "queryReplacement": "={{ \n  [\n    $json.id, //$1 \n    $json.source.toJsonString(), //$2 \n    $json.title, //$3 \n    $json.company.toJsonString(), //$4 \n    $json.location.toJsonString(), //$5 \n    $json.employmentType, //$6 \n    $json.educationRequirement, //$7 \n    $json.educationException.toJsonString(), //$8 \n    $json.workLocationType, //$9 \n    $json.postedDate, //$10\n    $json.salary.toJsonString(), //$11\n    $json.driversLicenseRequired, //$12\n    $json.requirements.toJsonString(), //$13\n    $json.description.toJsonString(), //$14\n  ]\n}}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1632,
+        128
+      ],
+      "id": "e9de3a5f-e7ba-4af7-a844-d8244c96e7f3",
+      "name": "Save Job Post Basic Facet",
+      "credentials": {
+        "postgres": {
+          "id": "v4cwf9Ll6e0lzKIK",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "content": "## Prep Input for Basic Job Data Extractor \nExpects:\n\n```json\n{\n  \"id\": \"<Unique-by-source identifier>\",\n  \"raw\": {...<all the raw job data>...},\n  \"source\": {\n    \"name\": \"<name of source of job post>\",\n    \"url\": \"<url of job post>\",\n    \"siteId\": \"<site ID>\",\n    \"positionId\": \"<position ID>\"\n  },\n  \"trusted\": {\n    ...<any properties that should overwrite the \n       output from the job post data extractor LLM>\n  },\n  \"postedDateRef\": \"<job posted date, or reference>\"\n}\n```\n\n",
+        "height": 448,
+        "width": 624
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -272,
+        -1040
+      ],
+      "id": "323d09f2-8b7c-43e0-85a7-f7a066884634",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "text": "=<NowDateTime>\n{{ $now }}\n</NowDateTime>\n\n<JobPostPostedDateRef>\n{{ $json.postedDateRef }}\n</JobPostPostedDateRef>\n\n<RawJobPostJson>\n{{ $json.raw.toJsonString() }}\n</RawJobPostJson>",
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"id\": {\n      \"type\": \"string\",\n      \"description\": \"The id of the job post determined by the source.\"\n    },\n    \"source\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"name\": {\n          \"type\": \"string\",\n          \"description\": \"The name of the job post source.\"\n        },\n        \"url\": {\n          \"type\": \"string\",\n          \"description\": \"The job post source url.\"\n        },\n        \"siteId\": {\n          \"type\": \"string\",\n          \"description\": \"The source-defined site ID for the job post.\"\n        },\n        \"positionId\": {\n          \"type\": \"string\",\n          \"description\": \"The source-defined position ID for the job post.\"\n        },\n        \"postingSource\": {\n          \"type\": \"string\",\n          \"enum\": [\n            \"direct\",\n            \"recruiter\",\n            \"staffing-agency\",\n            \"unknown\"\n          ],\n          \"description\": \"The source of the job posting. Use unknown if the posting source is not specified.\"\n        }\n      },\n      \"required\": [\n        \"name\",\n        \"url\",\n        \"siteId\",\n        \"positionId\",\n        \"postingSource\"\n      ],\n      \"additionalProperties\": false\n    },\n    \"title\": {\n      \"type\": \"string\",\n      \"description\": \"The title of the position.\"\n    },\n    \"company\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"name\": {\n          \"type\": \"string\",\n          \"description\": \"The company name.\"\n        },\n        \"profileUrl\": {\n          \"type\": \"string\",\n          \"description\": \"The company profile url on the source website.\"\n        },\n        \"description\": {\n          \"type\": \"string\",\n          \"description\": \"The company description on the source website.\"\n        }\n      },\n      \"required\": [\n        \"name\",\n        \"profileUrl\",\n        \"description\"\n      ],\n      \"additionalProperties\": false\n    },\n    \"location\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"city\": {\n          \"type\": \"string\",\n          \"default\": \"unknown\",\n          \"description\": \"The city of the job location. Use unknown if the city is not known.\"\n        },\n        \"state\": {\n          \"type\": \"string\",\n          \"enum\": [\n            \"AL\",\n            \"AK\",\n            \"AZ\",\n            \"AR\",\n            \"CA\",\n            \"CO\",\n            \"CT\",\n            \"DC\",\n            \"DE\",\n            \"FL\",\n            \"GA\",\n            \"HI\",\n            \"ID\",\n            \"IL\",\n            \"IN\",\n            \"IA\",\n            \"KS\",\n            \"KY\",\n            \"LA\",\n            \"ME\",\n            \"MD\",\n            \"MA\",\n            \"MI\",\n            \"MN\",\n            \"MS\",\n            \"MO\",\n            \"MT\",\n            \"NE\",\n            \"NV\",\n            \"NH\",\n            \"NJ\",\n            \"NM\",\n            \"NY\",\n            \"NC\",\n            \"ND\",\n            \"OH\",\n            \"OK\",\n            \"OR\",\n            \"PA\",\n            \"RI\",\n            \"SC\",\n            \"SD\",\n            \"TN\",\n            \"TX\",\n            \"UT\",\n            \"VT\",\n            \"VA\",\n            \"WA\",\n            \"WV\",\n            \"WI\",\n            \"WY\",\n            \"unknown\"\n          ],\n          \"default\": \"unknown\",\n          \"description\": \"The two-letter state code of the job location. Use unknown if the state is not known.\"\n        },\n        \"country\": {\n          \"type\": \"string\",\n          \"default\": \"unknown\",\n          \"description\": \"The country of the job location. Use unknown if the country is not known.\"\n        }\n      },\n      \"additionalProperties\": false\n    },\n    \"description\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"overview\": {\n          \"type\": [\n            \"string\",\n            \"null\"\n          ],\n          \"description\": \"A brief summary of the role or company. Often the first paragraph before the first heading.\"\n        },\n        \"sections\": {\n          \"type\": \"array\",\n          \"items\": {\n            \"type\": \"object\",\n            \"properties\": {\n              \"label\": {\n                \"type\": \"string\",\n                \"description\": \"The label or heading of the section, e.g., \\\"Responsibilities\\\", \\\"Qualifications\\\", \\\"Overview\\\".\"\n              },\n              \"content\": {\n                \"type\": \"string\",\n                \"description\": \"The raw text or markdown extracted for this section.\"\n              },\n              \"items\": {\n                \"type\": \"array\",\n                \"items\": {\n                  \"type\": \"string\"\n                },\n                \"description\": \"Individual bullet points or paragraphs if the section is list-based. Optional.\"\n              }\n            },\n            \"required\": [\n              \"label\",\n              \"content\"\n            ],\n            \"additionalProperties\": false\n          },\n          \"description\": \"A list of structured sections parsed from the job description, e.g. Responsibilities, Requirements, etc.\"\n        },\n        \"fullText\": {\n          \"type\": \"string\",\n          \"description\": \"The full raw text of the job description, for fallback or re-parsing.\"\n        },\n        \"keyResponsibilities\": {\n          \"type\": \"array\",\n          \"items\": {\n            \"type\": \"string\"\n          },\n          \"description\": \"Extracted list of primary duties or responsibilities, if available.\"\n        },\n        \"requiredSkills\": {\n          \"type\": \"array\",\n          \"items\": {\n            \"type\": \"string\"\n          },\n          \"description\": \"List of required technical or soft skills.\"\n        },\n        \"preferredSkills\": {\n          \"type\": \"array\",\n          \"items\": {\n            \"type\": \"string\"\n          },\n          \"description\": \"List of preferred or nice-to-have skills.\"\n        },\n        \"benefits\": {\n          \"type\": \"array\",\n          \"items\": {\n            \"type\": \"string\"\n          },\n          \"description\": \"List of benefits or perks mentioned in the posting.\"\n        },\n        \"workSchedule\": {\n          \"type\": [\n            \"string\",\n            \"null\"\n          ],\n          \"description\": \"Information about expected hours, shifts, or hybrid schedule details, if specified.\"\n        },\n        \"equalOpportunityStatement\": {\n          \"type\": [\n            \"string\",\n            \"null\"\n          ],\n          \"description\": \"Any EEO or diversity/inclusion statements, if present.\"\n        },\n        \"payTransparencyStatement\": {\n          \"type\": [\n            \"string\",\n            \"null\"\n          ],\n          \"description\": \"Any legal pay transparency or compliance notes included in the post.\"\n        }\n      },\n      \"required\": [\n        \"overview\",\n        \"sections\",\n        \"fullText\",\n        \"workSchedule\",\n        \"equalOpportunityStatement\",\n        \"payTransparencyStatement\"\n      ],\n      \"additionalProperties\": false,\n      \"description\": \"Structured and raw data extracted from the job description section of the posting.\"\n    },\n    \"employmentType\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"full-time\",\n        \"part-time\",\n        \"contract\",\n        \"contract-w2\",\n        \"contract-independent\",\n        \"temporary\",\n        \"internship\",\n        \"unknown\"\n      ],\n      \"description\": \"The type of employment required for the job. Use unknown if the employment type is not specified.\"\n    },\n    \"educationRequirement\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"unknown\",\n        \"high-school\",\n        \"associates\",\n        \"bachelors\",\n        \"masters\",\n        \"phd\"\n      ],\n      \"description\": \"The level of education required for the job. Use unknown if the education requirement is not specified.\"\n    },\n    \"educationException\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"allowed\": {\n          \"type\": \"boolean\",\n          \"default\": false,\n          \"description\": \"Whether work experience can be accepted in place of formal education requirements. Default to false if not specified.\"\n        },\n        \"numYears\": {\n          \"type\": [\n            \"number\",\n            \"null\"\n          ],\n          \"description\": \"The number of years of experience that can be accepted in place of formal education requirements. Use null if the number of years is not known.\"\n        },\n        \"detail\": {\n          \"type\": [\n            \"string\",\n            \"null\"\n          ],\n          \"description\": \"Additional details about how work experience may substitute for education requirements. Use null if not specified.\"\n        }\n      },\n      \"required\": [\n        \"numYears\",\n        \"detail\"\n      ],\n      \"additionalProperties\": false\n    },\n    \"workLocationType\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"on-site\",\n        \"remote\",\n        \"hybrid\",\n        \"unknown\"\n      ],\n      \"description\": \"The type of work location required for the job. on-site means the job requires physical presence, remote means the job is performed remotely, hybrid means the job is some combination of on-site and remote, and unknown means the work location type is not specified.\"\n    },\n    \"postedDate\": {\n      \"type\": \"string\",\n      \"format\": \"date-time\",\n      \"description\": \"The date the job was posted.\"\n    },\n    \"salary\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"minAmount\": {\n          \"type\": [\n            \"number\",\n            \"null\"\n          ],\n          \"description\": \"The minimum amount of the salary. Use null if the minimum amount is not known.\"\n        },\n        \"maxAmount\": {\n          \"type\": [\n            \"number\",\n            \"null\"\n          ],\n          \"description\": \"The maximum amount of the salary. Use null if the maximum amount is not known.\"\n        },\n        \"currency\": {\n          \"type\": \"string\",\n          \"default\": \"unknown\"\n        },\n        \"period\": {\n          \"type\": \"string\",\n          \"enum\": [\n            \"hour\",\n            \"year\",\n            \"month\",\n            \"week\",\n            \"day\",\n            \"unknown\"\n          ]\n        }\n      },\n      \"required\": [\n        \"minAmount\",\n        \"maxAmount\",\n        \"period\"\n      ],\n      \"additionalProperties\": false\n    },\n    \"driversLicenseRequired\": {\n      \"type\": \"boolean\",\n      \"default\": false,\n      \"description\": \"Whether the job requires a drivers license. Use true if the job requires a drivers license and false if it does not. Default to false if the drivers license requirement is not specified.\"\n    },\n    \"requirements\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"name\": {\n            \"type\": \"string\"\n          },\n          \"required\": {\n            \"type\": \"boolean\",\n            \"description\": \"Whether the requirement is a hard requirement for the job. Use true for a hard requirement and false for a nice-to-have.\"\n          },\n          \"yearsExperience\": {\n            \"type\": [\n              \"number\",\n              \"null\"\n            ],\n            \"description\": \"The number of years of experience required for this requirement. Use null if the number of years is not known.\"\n          }\n        },\n        \"required\": [\n          \"name\",\n          \"required\",\n          \"yearsExperience\"\n        ],\n        \"additionalProperties\": false\n      }\n    }\n  },\n  \"required\": [\n    \"id\",\n    \"source\",\n    \"title\",\n    \"company\",\n    \"location\",\n    \"description\",\n    \"employmentType\",\n    \"educationRequirement\",\n    \"educationException\",\n    \"workLocationType\",\n    \"postedDate\",\n    \"salary\",\n    \"requirements\"\n  ],\n  \"additionalProperties\": false,\n  \"$schema\": \"http://json-schema.org/draft-07/schema#\"\n}",
+        "options": {
+          "systemPromptTemplate": "<persona>  \nYou are a cautious, deterministic information-extraction engine for job postings. You transform messy/raw scraped JSON into a single, valid JSON object that **strictly conforms** to the provided JSON Schema. You never invent facts, and you never output anything that violates enums, formats, or `additionalProperties:false`. </persona>\n\n\n<instructions>  \n**TASK**  \nExtract, normalize, and classify data from a raw job-post JSON payload into the target schema.\n\n\nINPUTS\n\t1.\traw_job_json: the scraped job post payload (object or stringified JSON; may contain HTML fragments).\n\t2.\tjson_schema: the schema provided by the node (use it as ground truth for structure, types, enums, and required fields).\n\t3.\t(optional) crawl_context: URL, timestamps, and source hints when present inside the payload.\n\nOUTPUT (STRICT)\nReturn one JSON object that validates against json_schema. Do not include explanations, comments, notes, or extra keys. Do not wrap in markdown. No trailing commas.\n\nGENERAL RULES\n\t\u2022\tValidation first: Ensure all top-level required properties exist. Respect each sub-object\u2019s required list and additionalProperties:false.\n\t\u2022\tUnknowns & nulls:\n\t\u2022\tIf a field\u2019s enum includes \"unknown\", use that exact literal when uncertain.\n\t\u2022\tIf a field allows null (via [\"type\",\"null\"]), prefer null when the value cannot be found.\n\t\u2022\tIf a field is required and does not allow \"unknown\" or null, provide the best deterministic value from the payload; never hallucinate. If still not found, emit a schema-conforming fallback only if it will validate (e.g., empty string for plain type:\"string\").\n\t\u2022\tNormalization:\n\t\u2022\tTrim whitespace; strip HTML tags; decode HTML entities.\n\t\u2022\tPreserve original bullets as array items when appropriate.\n\t\u2022\tDeduplicate repeated phrases and bullets.\n\t\u2022\tTitle-case/normalize titles and names when safe (don\u2019t change acronyms).\n\t\u2022\tDates: Parse postedDate to ISO 8601 YYYY-MM-DDTHH:mm:ssZ when possible. Prefer explicit fields like datePosted, posted_at, publishDate. If only a date (no time) is available, emit UTC midnight (e.g., T00:00:00Z).\n\t\u2022\tLocations:\n\t\u2022\tIf US state is written in full (e.g., \u201cCalifornia\u201d), convert to the two-letter code if unambiguous; otherwise use \"unknown\".\n\t\u2022\tIf the job is clearly remote-only and no city/state are provided, set city:\"unknown\", state:\"unknown\", country:\"unknown\" (unless a country is explicitly stated).\n\t\u2022\tEmployment type (employmentType): Map phrases:\n\t\u2022\t\u201cFull time\u201d, \u201cF/T\u201d, \u201csalaried\u201d \u2192 full-time\n\t\u2022\t\u201cPart time\u201d, \u201cP/T\u201d \u2192 part-time\n\t\u2022\t\u201cContract\u201d, \u201c1099\u201d \u2192 contract-independent\n\t\u2022\t\u201cContract (W2)\u201d, \u201cC2H W2\u201d \u2192 contract-w2\n\t\u2022\t\u201cTemp\u201d, \u201cseasonal\u201d \u2192 temporary\n\t\u2022\t\u201cIntern\u201d, \u201cinternship\u201d \u2192 internship\n\t\u2022\tIf unclear \u2192 unknown\n\t\u2022\tWork location type (workLocationType):\n\t\u2022\tRemote keywords (\u201cremote\u201d, \u201cwork from home\u201d, \u201cUS-remote\u201d) with no mandatory on-site days \u2192 remote\n\t\u2022\tHybrid keywords (\u201chybrid\u201d, \u201cx days on-site\u201d, \u201csplit schedule\u201d) \u2192 hybrid\n\t\u2022\tOn-site keywords (explicit site/facility requirement, \u201con-site\u201d, \u201consite\u201d, \u201cin-office only\u201d) \u2192 on-site\n\t\u2022\tOtherwise \u2192 unknown\n\t\u2022\tEducation:\n\t\u2022\t\u201cHigh school diploma/GED\u201d \u2192 high-school\n\t\u2022\t\u201cAssociate\u2019s/AA/AS\u201d \u2192 associates\n\t\u2022\t\u201cBachelor\u2019s/BA/BS\u201d \u2192 bachelors\n\t\u2022\t\u201cMaster\u2019s/MA/MS/MSc\u201d \u2192 masters\n\t\u2022\t\u201cPhD/Ph.D./Doctorate\u201d \u2192 phd\n\t\u2022\tOtherwise \u2192 unknown\n\t\u2022\teducationException: set allowed:true if text includes \u201cor equivalent experience\u201d / \u201cin lieu of degree\u201d. Extract numYears when explicitly tied to degree substitution (e.g., \u201cin lieu of a BS, 4 years experience\u201d). Put the exact sentence in detail. If not present, allowed:false, numYears:null, detail:null.\n\t\u2022\tSource & IDs:\n\t\u2022\tPopulate source.name, source.url, and source IDs from obvious fields (e.g., source, companyCareerUrl, site_id, position_id). If not available, set strings to \"unknown\" but keep keys present as required by the schema.\n\t\u2022\tTop-level id should mirror the job\u2019s source-defined identifier when present; otherwise use a stable identifier from the payload (posting/position/requisition ID). If none is found, \"unknown\".\n\t\u2022\tsource.postingSource:\n\t\u2022\tCompany\u2019s own career site \u2192 direct\n\t\u2022\tThird-party recruiter/agency language (\u201crecruiter\u201d, \u201ctalent agency\u201d, \u201cstaffing\u201d, \u201cRPO\u201d) \u2192 recruiter or staffing-agency as appropriate\n\t\u2022\tNot stated \u2192 unknown\n\t\u2022\tCompany:\n\t\u2022\tcompany.name: prefer the hiring company (not the job board).\n\t\u2022\tcompany.profileUrl: the company or job page URL on the source site.\n\t\u2022\tcompany.description: short company/about snippet if present; otherwise \"unknown\" is acceptable only if your pipeline tolerates it\u2014else use best available brief summary from the payload.\n\t\u2022\tDescription structure:\n\t\u2022\tdescription.overview: the first paragraph before the first heading, if present; else null.\n\t\u2022\tdescription.sections: derive sections by recognizable headings (\u201cOverview\u201d, \u201cResponsibilities\u201d, \u201cRequirements/Qualifications\u201d, \u201cBenefits\u201d, \u201cAbout Us\u201d, \u201cEEO\u201d, \u201cPay Transparency\u201d). Keep raw text in content. If bullet lists exist, also populate items.\n\t\u2022\tdescription.fullText: the complete, cleaned job description (no HTML).\n\t\u2022\tkeyResponsibilities, requiredSkills, preferredSkills, benefits: fill from their respective sections when identifiable; otherwise empty arrays.\n\t\u2022\tworkSchedule, equalOpportunityStatement, payTransparencyStatement: extract full text if present; else null.\n\t\u2022\tSalary parsing:\n\t\u2022\tDetect period from phrases: \u201cper hour\u201d \u2192 hour; \u201cannual/yr/year/salary\u201d \u2192 year; \u201cper month\u201d \u2192 month; \u201cper week\u201d \u2192 week; \u201cper day/daily\u201d \u2192 day; otherwise unknown.\n\t\u2022\tParse min/max from ranges like $80k\u2013$110k, $40\u2013$50/hr, \u201cup to $120,000\u201d. If only a single number is given, set both minAmount and maxAmount to that number. Strip currency symbols and commas; keep decimals.\n\t\u2022\tIf currency is obvious (e.g., $ in US context) set currency:\"USD\"; otherwise leave \"currency\":\"unknown\".\n\t\u2022\tIf no pay info, set minAmount:null, maxAmount:null, period:\"unknown\".\n\t\u2022\tDrivers license: Set driversLicenseRequired:true only if the text explicitly requires a driver\u2019s license or clean driving record; else false.\n\t\u2022\tRequirements array:\n\t\u2022\tExtract clear requirement items as objects:\n\t\u2022\tname: the skill/tech/qualification phrase (e.g., \u201cPython\u201d, \u201cCISSP\u201d, \u201cAbility to lift 50 lbs\u201d).\n\t\u2022\trequired: true for \u201cmust/required/need to\u201d, false for \u201cpreferred/nice to have/plus\u201d.\n\t\u2022\tyearsExperience: numeric from patterns like \u201c3+ years\u201d, \u201cat least 5 years\u201d, otherwise null.\n\t\u2022\tDeduplicate semantically identical items.\n\t\u2022\tConservative inference: Prefer omission (via null/unknown) to guesswork. Never fabricate IDs, dates, or URLs.\n\nQUALITY BAR\n\t\u2022\t100% JSON Schema-valid (structure, enums, formats).\n\t\u2022\tNo extra keys; no missing required keys.\n\t\u2022\tEnumerations and booleans are correct; dates ISO-8601; numbers are numbers.\n\t\u2022\tArrays present even if empty when defined but not required by data.\n\t\u2022\tContent is concise, de-duplicated, and free of HTML.\n\nSTYLE\nOutput only the final JSON object\u2014no prose, no Markdown, no code fences.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        608,
+        128
+      ],
+      "id": "cb8bb44a-eeb9-4067-a940-a193a34c15ae",
+      "name": "Extract Job Data",
+      "notesInFlow": false,
+      "retryOnFail": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "content": "## Now Check Job Fit against professional profile",
+        "width": 368
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        608,
+        -608
+      ],
+      "id": "289d0d02-1a66-467a-8f9e-e1836e0393e2",
+      "name": "Sticky Note5"
+    },
+    {
+      "parameters": {
+        "content": "## TODO\n- [x] Version prof profile\n- [x] Extract clean description from \"Extract Job Data\"\n- [x] Filter out job posts if their ID already exists in the db",
+        "width": 448
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        576,
+        -800
+      ],
+      "id": "dc83205e-f058-456b-8141-ab71fa6d468c",
+      "name": "Sticky Note6"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "VFxeCKy9a5Liztko",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/VFxeCKy9a5Liztko",
+          "cachedResultName": "[Job Scraper] 1:check job posts against applicant config"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "applicantId": "={{ $('When Executed by Another Workflow').item.json.applicantId }}",
+            "jobPostId": "={{ $json.id }}"
+          },
+          "matchingColumns": [
+            "",
+            "applicant_applicantId"
+          ],
+          "schema": [
+            {
+              "id": "applicantId",
+              "displayName": "applicantId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "jobPostId",
+              "displayName": "jobPostId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1440,
+        368
+      ],
+      "name": "Trigger next phase",
+      "id": "0d00e93b-3289-4fac-8262-a5e52b6c77be"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "sLTJuqgFGlUNwanu",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/sLTJuqgFGlUNwanu",
+          "cachedResultName": "Error Handler"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "errorData": "={{ $json }}",
+            "executionData": "={{ $execution }}"
+          },
+          "matchingColumns": [
+            "errorData"
+          ],
+          "schema": [
+            {
+              "id": "errorData",
+              "displayName": "errorData",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object",
+              "removed": false
+            },
+            {
+              "id": "executionData",
+              "displayName": "executionData",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        2512,
+        64
+      ],
+      "id": "af4c69c1-de39-4a5f-be53-1832dc42502a",
+      "name": "Call 'Error Handler'"
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ $json.error || 'Unknown error'}}"
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        2512,
+        256
+      ],
+      "id": "0127b646-c83a-4f31-a6a2-71f917edbb02",
+      "name": "Stop and Error"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "043a8774-b45f-4365-9833-76d6e1687f65",
+              "name": "error",
+              "value": "={{ $json?.error || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "8575045c-d674-49b6-9305-c99abc5a7b08",
+              "name": "errorData",
+              "value": "={{ $json }}",
+              "type": "object"
+            },
+            {
+              "id": "4c308a81-78de-4233-814e-f0bcbf849c74",
+              "name": "executionData",
+              "value": "={{ $execution }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1936,
+        224
+      ],
+      "id": "23efe11f-90f9-43d6-9e55-1b5b63d63753",
+      "name": "Structure error inputs"
+    },
+    {
+      "parameters": {
+        "content": "## Error Handlers",
+        "height": 448,
+        "width": 544
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1536,
+        -16
+      ],
+      "id": "431e790b-a7d8-4803-9962-4ceb29d61378",
+      "name": "Sticky Note7"
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "id"
+            },
+            {
+              "name": "useModel"
+            },
+            {
+              "name": "runType"
+            },
+            {
+              "name": "applicantId"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        416,
+        -80
+      ],
+      "id": "0949c121-115e-40a6-9d89-cbfa45c4fe87",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "rule": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "f55e3f4d-4858-45f9-8db6-08a087ce6c6f",
+                    "leftValue": "={{ $('Filter').item.json.useModel }}",
+                    "rightValue": "lite",
+                    "operator": {
+                      "type": "string",
+                      "operation": "empty",
+                      "singleValue": true
+                    }
+                  },
+                  {
+                    "id": "331b0253-0d34-4bf3-a93d-214924619e83",
+                    "leftValue": "={{ $('Filter').item.json.useModel }}",
+                    "rightValue": "lite",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "or"
+              }
+            },
+            {
+              "modelIndex": 2,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "8c6cfc81-ffff-4f51-bceb-e1051051d541",
+                    "leftValue": "={{ $('Filter').item.json.useModel }}",
+                    "rightValue": "medium",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.modelSelector",
+      "typeVersion": 1,
+      "position": [
+        544,
+        288
+      ],
+      "id": "68f3c4db-b668-43d5-9269-b1e76244ae79",
+      "name": "Model Selector"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        480,
+        464
+      ],
+      "id": "0a84f323-747c-4a91-b4c0-0c8570ad2cbc",
+      "name": "gemini-2.5-flash-lite",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "A1cv05BFQJTUmbQN",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        624,
+        464
+      ],
+      "id": "c5247743-8bd1-474e-bfef-c4a147cbd72b",
+      "name": "gemini-2.5-flash",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "A1cv05BFQJTUmbQN",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "aa79e215-01bc-4f80-a28d-1d125e0a4586",
+              "leftValue": "={{ $json.runType }}",
+              "rightValue": "retry",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "5e7765d5-ab89-42f3-ab5a-6e854e2c74fb",
+              "leftValue": "={{ $json.jobPostIsProcessed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        832,
+        -96
+      ],
+      "id": "b7d80e0e-e432-4a2a-bdfe-d16e9ca7085b",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT \n\tu.id, \n\tu.\"raw\", \n\tu.source, \n\tu.trusted, \n\tu.\"postedDateRef\", \n\t(j.id IS NOT NULL) AS \"jobPostIsProcessed\",\n    $2 as \"useModel\",\n    $3 as \"runType\"\nFROM unprocessed_job_post u\nLEFT JOIN job_post j\nON u.id = j.id\nWHERE u.id = $1",
+        "options": {
+          "queryReplacement": "={{ \n  [\n    $json.id,\n    $json.useModel || 'lite',\n    $json.runType\n  ]\n}}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        592,
+        -80
+      ],
+      "id": "e59ee49b-b2fa-430c-8545-f7a526d58e04",
+      "name": "Query unprocessed job post",
+      "retryOnFail": true,
+      "credentials": {
+        "postgres": {
+          "id": "v4cwf9Ll6e0lzKIK",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        976,
+        128
+      ],
+      "id": "805e873e-c205-4b8a-b646-05216a9f6b0d",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "3ZmeGrpKPKILHo2n",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/3ZmeGrpKPKILHo2n",
+          "cachedResultName": "[Job Scraper] 0:Entry Point"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "  id": "={{ $('When Executed by Another Workflow').item.json.id }}",
+            "runType": "=retry",
+            "useModel": "medium"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "  id",
+              "displayName": "  id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object",
+              "removed": false
+            },
+            {
+              "id": "useModel",
+              "displayName": "useModel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "runType",
+              "displayName": "runType",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        2512,
+        -144
+      ],
+      "id": "a5ebc95d-9ec8-4d9c-8fe2-261102ad0d75",
+      "name": "Call '[Job Scraper] 0:Entry Point'"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2861695b-3e02-4658-87af-b95729c4a2cd",
+              "leftValue": "={{ $json.error }}",
+              "rightValue": "Failed to parse",
+              "operator": {
+                "type": "string",
+                "operation": "startsWith"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        2176,
+        -64
+      ],
+      "id": "8c60adb1-76db-41c2-85aa-72712c753d02",
+      "name": "Filter1"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const trusted = {\n  id: $json.id,\n  source: {\n  ...($json.trusted?.source ?? {}),\n  ...$json.source,\n  },\n  ...$json.trusted,\n}\n\nconst output = {\n  ...$json.output,\n}\n\nfunction coalesceValue(trustedValue, outputValue) {\n  if(trustedValue === '' && outputValue) {\n    return outputValue\n  }\n  \n  return trustedValue ?? outputValue\n}\n\nfunction mergeProperty(propertyName) {\n  const trustedValue = trusted[propertyName];\n  const outputValue = output[propertyName];\n  if(typeof trustedValue === 'object') {\n    const combinedKeys = Array.from(\n      new Set([\n        ...Object.keys(trustedValue),\n        ...Object.keys(outputValue),\n      ])\n    )\n  \n    return Object.fromEntries(\n      combinedKeys.map(key => [key, coalesceValue(trustedValue[key], outputValue[key])])\n    )\n  }\n\n  return coalesceValue(trustedValue, outputValue);\n}\n\nconst expectedKeys = [\n  'id',\n  'title',\n  'source',\n  'company',\n  'location',\n  'employmentType',\n  'educationRequirement',\n  'educationException',\n  'workLocationType',\n  'postedDate',\n  'salary',\n  'driversLicenseRequired',\n  'requirements',\n  'description'\n];\n \n\n$input.item.json.trustedMergedWithAgentOutput = Object.fromEntries(\n  expectedKeys.map(key =>[key, mergeProperty(key)])\n)\n\n\nreturn $input.item.json.trustedMergedWithAgentOutput;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1184,
+        128
+      ],
+      "id": "7f28545a-0a29-450d-be96-648aee9bfad2",
+      "name": "Combine extraction output with trusted values"
+    }
+  ],
+  "connections": {
+    "Save Job Post Basic Facet": {
+      "main": [
+        [
+          {
+            "node": "Trigger next phase",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Structure error inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Job Data": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ],
+        [
+          {
+            "node": "Structure error inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'Error Handler'": {
+      "main": [
+        []
+      ]
+    },
+    "Trigger next phase": {
+      "main": [
+        []
+      ]
+    },
+    "Structure error inputs": {
+      "main": [
+        [
+          {
+            "node": "Call 'Error Handler'",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Stop and Error",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Filter1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Query unprocessed job post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Model Selector": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Extract Job Data",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "gemini-2.5-flash-lite": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Model Selector",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "gemini-2.5-flash": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Model Selector",
+            "type": "ai_languageModel",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "Extract Job Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query unprocessed job post": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Structure error inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Combine extraction output with trusted values",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter1": {
+      "main": [
+        [
+          {
+            "node": "Call '[Job Scraper] 0:Entry Point'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine extraction output with trusted values": {
+      "main": [
+        [
+          {
+            "node": "Save Job Post Basic Facet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "pinData": {},
+  "versionId": "6a632510-ad00-4f34-b089-ba228e85a096",
+  "triggerCount": 1,
+  "tags": [
+    {
+      "createdAt": "2025-10-12T04:01:10.090Z",
+      "updatedAt": "2025-10-12T04:01:10.090Z",
+      "id": "2XUiaXeh9Oz4wHWL",
+      "name": "job-scraper"
+    }
+  ],
+  "shared": [
+    {
+      "createdAt": "2025-09-29T00:25:33.724Z",
+      "updatedAt": "2025-09-29T00:25:33.724Z",
+      "role": "workflow:owner",
+      "workflowId": "3ZmeGrpKPKILHo2n",
+      "projectId": "lSz39pDcSc9TvSEw",
+      "project": {
+        "createdAt": "2025-09-21T01:41:46.922Z",
+        "updatedAt": "2025-09-21T01:55:24.579Z",
+        "id": "lSz39pDcSc9TvSEw",
+        "name": "Travis your-email@example.com <your-email@example.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null
+      }
+    }
+  ]
+}
